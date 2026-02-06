@@ -44,8 +44,8 @@ export class ConnectionManager {
       currentY: flowY
     };
 
-    // Notify server
-    this.hook.pushEvent('lf:connect_start', {
+    // Notify server (send to the LiveComponent)
+    this.hook.pushEventTo(this.hook.el, 'lf:connect_start', {
       node_id: nodeId,
       handle_id: handleId,
       handle_type: handleType,
@@ -70,7 +70,7 @@ export class ConnectionManager {
     this.connecting.currentY = flowY;
 
     // Update server with new position for connection line rendering
-    this.hook.pushEvent('lf:connect_move', {
+    this.hook.pushEventTo(this.hook.el, 'lf:connect_move', {
       to_x: flowX,
       to_y: flowY
     });
@@ -92,7 +92,7 @@ export class ConnectionManager {
       // Determine source and target based on handle types
       const isSourceHandle = this.connecting.handleType === 'source';
 
-      this.hook.pushEvent('lf:connect_end', {
+      this.hook.pushEventTo(this.hook.el, 'lf:connect_end', {
         source: isSourceHandle ? this.connecting.nodeId : target.nodeId,
         source_handle: isSourceHandle ? this.connecting.handleId : target.handleId,
         target: isSourceHandle ? target.nodeId : this.connecting.nodeId,
@@ -100,7 +100,7 @@ export class ConnectionManager {
       });
     } else {
       // Cancel connection
-      this.hook.pushEvent('lf:connect_cancel', {});
+      this.hook.pushEventTo(this.hook.el, 'lf:connect_cancel', {});
     }
 
     this.connecting = null;
