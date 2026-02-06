@@ -1,11 +1,17 @@
 /**
  * Connection manager for LiveFlow
- * Handles creating edges by dragging from handles
+ * Handles creating edges by dragging from handles.
+ * Draws the preview line client-side for instant feedback.
  */
+import { calculateBezierPath } from '../utils/paths.js';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
 export class ConnectionManager {
   constructor(hook) {
     this.hook = hook;
-    this.connecting = null; // { nodeId, handleId, handleType, startX, startY, currentX, currentY }
+    this.connecting = null;
+    this.previewSvg = null;
   }
 
   /**
@@ -44,23 +50,14 @@ export class ConnectionManager {
       currentY: flowY
     };
 
-    // Notify server (send to the LiveComponent)
-    this.hook.pushEventTo(this.hook.el, 'lf:connect_start', {
-      node_id: nodeId,
-      handle_id: handleId,
-      handle_type: handleType,
-      from_position: handlePosition,
-      from_x: flowX,
-      from_y: flowY,
-      to_x: flowX,
-      to_y: flowY
-    });
+    // Create SVG preview overlay (outside LiveView-managed DOM)
+    this.createPreviewOverlay(flowX, flowY);
 
     return true;
   }
 
   /**
-   * Move the connection preview
+   * Move the connection preview — client-side only, no server event
    */
   moveConnection(event) {
     if (!this.connecting) return;
@@ -69,11 +66,8 @@ export class ConnectionManager {
     this.connecting.currentX = flowX;
     this.connecting.currentY = flowY;
 
-    // Update server with new position for connection line rendering
-    this.hook.pushEventTo(this.hook.el, 'lf:connect_move', {
-      to_x: flowX,
-      to_y: flowY
-    });
+    // Update preview line in DOM directly
+    this.updatePreviewLine(flowX, flowY);
 
     // Check for valid target handles
     this.checkHandleHover(event);
@@ -85,11 +79,13 @@ export class ConnectionManager {
   endConnection(event) {
     if (!this.connecting) return;
 
+    // Remove preview
+    this.removePreviewOverlay();
+
     // Find target handle under cursor
     const target = this.findTargetHandle(event);
 
     if (target && this.isValidConnection(this.connecting, target)) {
-      // Determine source and target based on handle types
       const isSourceHandle = this.connecting.handleType === 'source';
 
       this.hook.pushEventTo(this.hook.el, 'lf:connect_end', {
@@ -99,7 +95,6 @@ export class ConnectionManager {
         target_handle: isSourceHandle ? target.handleId : this.connecting.handleId
       });
     } else {
-      // Cancel connection
       this.hook.pushEventTo(this.hook.el, 'lf:connect_cancel', {});
     }
 
@@ -107,9 +102,60 @@ export class ConnectionManager {
     this.clearHandleHighlights();
   }
 
-  /**
-   * Find a valid target handle under the cursor
-   */
+  // ===== SVG Preview Overlay =====
+  // Uses a dedicated SVG element outside the LiveView-managed edge layer,
+  // so LiveView DOM patches won't remove it during the connection drag.
+
+  createPreviewOverlay(startX, startY) {
+    this.removePreviewOverlay();
+
+    // Create an SVG that overlays the viewport with the same transform
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', 'lf-preview-overlay');
+    svg.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:1;';
+
+    // Apply the same viewport transform as the main viewport
+    const { x, y, zoom } = this.hook.viewport;
+    const g = document.createElementNS(SVG_NS, 'g');
+    g.setAttribute('transform', `translate(${x}, ${y}) scale(${zoom})`);
+
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('class', 'lf-connection-line');
+    path.setAttribute('d', `M ${startX},${startY} L ${startX},${startY}`);
+
+    g.appendChild(path);
+    svg.appendChild(g);
+
+    // Append to container (the hook element) — not inside the LV-managed viewport
+    this.hook.container.appendChild(svg);
+    this.previewSvg = svg;
+  }
+
+  updatePreviewLine(toX, toY) {
+    if (!this.previewSvg || !this.connecting) return;
+
+    const g = this.previewSvg.querySelector('g');
+    const pathEl = this.previewSvg.querySelector('path');
+    if (!g || !pathEl) return;
+
+    // Keep the transform in sync with the viewport
+    const { x, y, zoom } = this.hook.viewport;
+    g.setAttribute('transform', `translate(${x}, ${y}) scale(${zoom})`);
+
+    const { startX, startY, handlePosition } = this.connecting;
+    const d = calculateBezierPath(startX, startY, handlePosition, toX, toY);
+    pathEl.setAttribute('d', d);
+  }
+
+  removePreviewOverlay() {
+    if (this.previewSvg) {
+      this.previewSvg.remove();
+      this.previewSvg = null;
+    }
+  }
+
+  // ===== Target Detection =====
+
   findTargetHandle(event) {
     const elements = document.elementsFromPoint(event.clientX, event.clientY);
 
@@ -129,26 +175,14 @@ export class ConnectionManager {
     return null;
   }
 
-  /**
-   * Check if a connection is valid
-   */
   isValidConnection(source, target) {
-    // Can't connect to same node
     if (source.nodeId === target.nodeId) return false;
-
-    // Can't connect same handle types (source to source, target to target)
     if (source.handleType === target.handleType) return false;
-
     return true;
   }
 
-  /**
-   * Check for and highlight valid target handles
-   */
   checkHandleHover(event) {
     const target = this.findTargetHandle(event);
-
-    // Clear previous highlights
     this.clearHandleHighlights();
 
     if (target && this.isValidConnection(this.connecting, target)) {
@@ -161,9 +195,6 @@ export class ConnectionManager {
     }
   }
 
-  /**
-   * Clear all handle highlights
-   */
   clearHandleHighlights() {
     this.hook.container.querySelectorAll('[data-connecting="true"]').forEach(el => {
       el.dataset.connecting = 'false';
@@ -171,6 +202,7 @@ export class ConnectionManager {
   }
 
   destroy() {
+    this.removePreviewOverlay();
     this.connecting = null;
     this.clearHandleHighlights();
   }

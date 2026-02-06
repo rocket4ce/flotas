@@ -238,19 +238,10 @@ defmodule LiveFlow.Components.Flow do
     {:noreply, assign(socket, connecting: connecting)}
   end
 
+  # Preview line is now drawn client-side in JS; this handler kept for compatibility
   @impl true
-  def handle_event("lf:connect_move", params, socket) do
-    if socket.assigns.connecting do
-      connecting = %{
-        socket.assigns.connecting
-        | to_x: params["to_x"],
-          to_y: params["to_y"]
-      }
-
-      {:noreply, assign(socket, connecting: connecting)}
-    else
-      {:noreply, socket}
-    end
+  def handle_event("lf:connect_move", _params, socket) do
+    {:noreply, socket}
   end
 
   @impl true
