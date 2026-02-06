@@ -1,73 +1,103 @@
 /**
  * LiveFlow CSS Styles
  *
- * CSS custom properties (CSS variables) for easy theming.
+ * All theming is driven by CSS custom properties (--lf-*).
+ * Use the liveflow-theme Tailwind plugin to define custom themes,
+ * or override variables directly on .lf-container.
  */
 
-/* ===== CSS Custom Properties for Theming ===== */
-:root {
-  /* Canvas */
-  --lf-background: #f8f8f8;
-  --lf-background-dots-color: #ddd;
-  --lf-background-lines-color: #e5e5e5;
-  --lf-background-cross-color: #e5e5e5;
+/* ===== Default Theme Variables (in @layer base to work with theme plugin) ===== */
+@layer base {
+  .lf-container {
+    /* Canvas */
+    --lf-background: #f8f8f8;
+    --lf-background-dots-color: #ddd;
+    --lf-background-lines-color: #e5e5e5;
+    --lf-background-cross-color: #e5e5e5;
 
-  /* Nodes */
-  --lf-node-bg: white;
-  --lf-node-border: #e2e2e2;
-  --lf-node-border-radius: 8px;
-  --lf-node-shadow: 0 1px 4px 1px rgba(0, 0, 0, 0.08);
-  --lf-node-shadow-hover: 0 2px 8px 2px rgba(0, 0, 0, 0.1);
-  --lf-node-selected-border: #3b82f6;
-  --lf-node-selected-shadow: 0 0 0 2px rgba(59, 130, 246, 0.3);
+    /* Nodes */
+    --lf-node-bg: white;
+    --lf-node-border: #e2e2e2;
+    --lf-node-border-radius: 8px;
+    --lf-node-shadow: 0 1px 4px 1px rgba(0, 0, 0, 0.08);
+    --lf-node-shadow-hover: 0 2px 8px 2px rgba(0, 0, 0, 0.1);
+    --lf-node-selected-border: #3b82f6;
+    --lf-node-selected-shadow: 0 0 0 2px rgba(59, 130, 246, 0.3);
 
-  /* Edges */
-  --lf-edge-stroke: #b1b1b7;
-  --lf-edge-stroke-width: 2;
-  --lf-edge-stroke-selected: #3b82f6;
-  --lf-edge-stroke-animated: #ff0072;
+    /* Edges */
+    --lf-edge-stroke: #b1b1b7;
+    --lf-edge-stroke-width: 2;
+    --lf-edge-stroke-selected: #3b82f6;
+    --lf-edge-stroke-animated: #ff0072;
 
-  /* Handles */
-  --lf-handle-size: 10px;
-  --lf-handle-bg: white;
-  --lf-handle-border: #555;
-  --lf-handle-border-width: 1.5px;
-  --lf-handle-hover-bg: #3b82f6;
+    /* Handles */
+    --lf-handle-size: 10px;
+    --lf-handle-bg: white;
+    --lf-handle-border: #555;
+    --lf-handle-border-width: 1.5px;
+    --lf-handle-hover-bg: #3b82f6;
 
-  /* Selection */
-  --lf-selection-bg: rgba(59, 130, 246, 0.08);
-  --lf-selection-border: rgba(59, 130, 246, 0.9);
+    /* Selection */
+    --lf-selection-bg: rgba(59, 130, 246, 0.08);
+    --lf-selection-border: rgba(59, 130, 246, 0.9);
 
-  /* Minimap */
-  --lf-minimap-bg: rgba(255, 255, 255, 0.9);
-  --lf-minimap-border: #e2e2e2;
-  --lf-minimap-node-bg: #e2e2e2;
-  --lf-minimap-viewport-border: #3b82f6;
+    /* Minimap */
+    --lf-minimap-bg: rgba(255, 255, 255, 0.9);
+    --lf-minimap-border: #e2e2e2;
+    --lf-minimap-node-bg: #e2e2e2;
+    --lf-minimap-viewport-border: #3b82f6;
 
-  /* Controls */
-  --lf-controls-bg: white;
-  --lf-controls-border: #e2e2e2;
-  --lf-controls-button-hover: #f5f5f5;
+    /* Controls */
+    --lf-controls-bg: white;
+    --lf-controls-border: #e2e2e2;
+    --lf-controls-button-hover: #f5f5f5;
+    --lf-controls-color: #666;
+
+    /* Text & Surfaces */
+    --lf-text-primary: #333;
+    --lf-text-secondary: #666;
+    --lf-text-muted: #888;
+    --lf-surface-secondary: #f9fafb;
+    --lf-border-secondary: #ddd;
+
+    /* Delete buttons */
+    --lf-delete-hover-bg: #fee2e2;
+    --lf-delete-hover-color: #dc2626;
+    --lf-delete-hover-border: #fca5a5;
+  }
+
+  /* Backward compatibility: inherit app dark theme when no explicit lf theme */
+  [data-theme="dark"] .lf-container:not([data-lf-theme]),
+  .dark .lf-container:not([data-lf-theme]) {
+    --lf-background: #1a1a1a;
+    --lf-background-dots-color: #333;
+    --lf-background-lines-color: #2a2a2a;
+    --lf-background-cross-color: #2a2a2a;
+    --lf-node-bg: #2d2d2d;
+    --lf-node-border: #404040;
+    --lf-node-shadow: 0 1px 4px 1px rgba(0, 0, 0, 0.3);
+    --lf-node-shadow-hover: 0 2px 8px 2px rgba(0, 0, 0, 0.4);
+    --lf-edge-stroke: #707070;
+    --lf-handle-bg: #2d2d2d;
+    --lf-handle-border: #888;
+    --lf-minimap-bg: rgba(30, 30, 30, 0.95);
+    --lf-minimap-border: #404040;
+    --lf-minimap-node-bg: #404040;
+    --lf-controls-bg: #2d2d2d;
+    --lf-controls-border: #404040;
+    --lf-controls-button-hover: #383838;
+    --lf-controls-color: #ccc;
+    --lf-text-primary: #eee;
+    --lf-text-secondary: #999;
+    --lf-surface-secondary: #1f2937;
+    --lf-border-secondary: #4b5563;
+    --lf-delete-hover-bg: #7f1d1d;
+    --lf-delete-hover-color: #fca5a5;
+    --lf-delete-hover-border: #dc2626;
+  }
 }
 
-/* Dark theme support */
-[data-theme="dark"], .dark {
-  --lf-background: #1a1a1a;
-  --lf-background-dots-color: #333;
-  --lf-background-lines-color: #2a2a2a;
-  --lf-background-cross-color: #2a2a2a;
-  --lf-node-bg: #2d2d2d;
-  --lf-node-border: #404040;
-  --lf-node-shadow: 0 1px 4px 1px rgba(0, 0, 0, 0.3);
-  --lf-edge-stroke: #707070;
-  --lf-minimap-bg: rgba(30, 30, 30, 0.95);
-  --lf-minimap-node-bg: #404040;
-  --lf-controls-bg: #2d2d2d;
-  --lf-controls-border: #404040;
-  --lf-controls-button-hover: #383838;
-}
-
-/* ===== Base Container ===== */
+/* ===== Base Container Layout ===== */
 .lf-container {
   width: 100%;
   height: 100%;
@@ -164,19 +194,12 @@
   align-items: center;
   font-size: 12px;
   font-weight: 600;
-  color: #1e293b;
-  background: white;
+  color: var(--lf-text-primary);
+  background: var(--lf-node-bg);
   padding: 2px 8px;
   border-radius: 4px;
-  border: 1px solid #e2e2e2;
+  border: 1px solid var(--lf-node-border);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
-}
-
-[data-theme="dark"] .lf-edge-label,
-.dark .lf-edge-label {
-  color: #e2e8f0;
-  background: #374151;
-  border-color: #4b5563;
 }
 
 /* ===== Edge Delete Button ===== */
@@ -191,35 +214,21 @@
   justify-content: center;
   width: 24px;
   height: 24px;
-  background: white;
-  border: 1px solid #e2e2e2;
+  background: var(--lf-node-bg);
+  border: 1px solid var(--lf-node-border);
   border-radius: 50%;
   cursor: pointer;
-  color: #888;
+  color: var(--lf-text-muted);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
   transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .lf-edge-delete-btn:hover {
-  background: #fee2e2;
-  color: #dc2626;
-  border-color: #fca5a5;
+  background: var(--lf-delete-hover-bg);
+  color: var(--lf-delete-hover-color);
+  border-color: var(--lf-delete-hover-border);
   transform: scale(1.15);
   box-shadow: 0 2px 8px rgba(220, 38, 38, 0.2);
-}
-
-[data-theme="dark"] .lf-edge-delete-btn,
-.dark .lf-edge-delete-btn {
-  background: #374151;
-  border-color: #4b5563;
-  color: #9ca3af;
-}
-
-[data-theme="dark"] .lf-edge-delete-btn:hover,
-.dark .lf-edge-delete-btn:hover {
-  background: #7f1d1d;
-  color: #fca5a5;
-  border-color: #dc2626;
 }
 
 /* ===== Node Layer (HTML) ===== */
@@ -276,36 +285,22 @@
   justify-content: center;
   width: 22px;
   height: 22px;
-  background: white;
-  border: 1px solid #e2e2e2;
+  background: var(--lf-node-bg);
+  border: 1px solid var(--lf-node-border);
   border-radius: 50%;
   cursor: pointer;
-  color: #888;
+  color: var(--lf-text-muted);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
   z-index: 20;
   transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .lf-node-delete-btn:hover {
-  background: #fee2e2;
-  color: #dc2626;
-  border-color: #fca5a5;
+  background: var(--lf-delete-hover-bg);
+  color: var(--lf-delete-hover-color);
+  border-color: var(--lf-delete-hover-border);
   transform: scale(1.15);
   box-shadow: 0 2px 8px rgba(220, 38, 38, 0.2);
-}
-
-[data-theme="dark"] .lf-node-delete-btn,
-.dark .lf-node-delete-btn {
-  background: #374151;
-  border-color: #4b5563;
-  color: #9ca3af;
-}
-
-[data-theme="dark"] .lf-node-delete-btn:hover,
-.dark .lf-node-delete-btn:hover {
-  background: #7f1d1d;
-  color: #fca5a5;
-  border-color: #dc2626;
 }
 
 /* Default node styles */
@@ -316,12 +311,7 @@
 .lf-default-node-label {
   font-size: 14px;
   font-weight: 500;
-  color: #333;
-}
-
-[data-theme="dark"] .lf-default-node-label,
-.dark .lf-default-node-label {
-  color: #eee;
+  color: var(--lf-text-primary);
 }
 
 /* ===== Handles ===== */
@@ -493,7 +483,7 @@
   border-radius: 4px;
   cursor: pointer;
   transition: background 0.15s ease;
-  color: #666;
+  color: var(--lf-controls-color);
 }
 
 .lf-controls-button:hover {
@@ -503,11 +493,6 @@
 .lf-controls-button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
-}
-
-[data-theme="dark"] .lf-controls-button,
-.dark .lf-controls-button {
-  color: #ccc;
 }
 
 /* ===== Panel Positions ===== */
@@ -583,14 +568,9 @@
 .lf-form-field-label {
   font-size: 11px;
   font-weight: 500;
-  color: #666;
+  color: var(--lf-text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.5px;
-}
-
-[data-theme="dark"] .lf-form-field-label,
-.dark .lf-form-field-label {
-  color: #999;
 }
 
 .lf-form-field input,
@@ -598,10 +578,10 @@
 .lf-form-field textarea {
   padding: 4px 8px;
   font-size: 13px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--lf-border-secondary);
   border-radius: 4px;
-  background: #f9fafb;
-  color: #333;
+  background: var(--lf-surface-secondary);
+  color: var(--lf-text-primary);
   outline: none;
   cursor: text;
   user-select: text;
@@ -616,17 +596,6 @@
 
 .lf-form-field select {
   cursor: pointer;
-}
-
-[data-theme="dark"] .lf-form-field input,
-[data-theme="dark"] .lf-form-field select,
-[data-theme="dark"] .lf-form-field textarea,
-.dark .lf-form-field input,
-.dark .lf-form-field select,
-.dark .lf-form-field textarea {
-  background: #1f2937;
-  border-color: #4b5563;
-  color: #e5e7eb;
 }
 
 /* --- Condition Node --- */
@@ -653,19 +622,14 @@
 .lf-condition-node-expression {
   font-size: 14px;
   font-weight: 600;
-  color: #333;
+  color: var(--lf-text-primary);
   font-family: monospace;
   padding: 4px 0;
 }
 
-[data-theme="dark"] .lf-condition-node-expression,
-.dark .lf-condition-node-expression {
-  color: #e5e7eb;
-}
-
 .lf-condition-node-desc {
   font-size: 12px;
-  color: #888;
+  color: var(--lf-text-muted);
   margin-top: 2px;
 }
 
@@ -674,12 +638,7 @@
   justify-content: space-between;
   margin-top: 8px;
   padding-top: 6px;
-  border-top: 1px solid #e5e7eb;
-}
-
-[data-theme="dark"] .lf-condition-node-branches,
-.dark .lf-condition-node-branches {
-  border-top-color: #4b5563;
+  border-top: 1px solid var(--lf-border-secondary);
 }
 
 .lf-condition-branch-yes {
@@ -718,7 +677,7 @@
 .lf-action-node-type {
   font-size: 12px;
   font-weight: 500;
-  color: #888;
+  color: var(--lf-text-muted);
   font-family: monospace;
 }
 
@@ -728,12 +687,7 @@
   gap: 2px;
   margin-top: 6px;
   padding-top: 6px;
-  border-top: 1px solid #e5e7eb;
-}
-
-[data-theme="dark"] .lf-action-node-params,
-.dark .lf-action-node-params {
-  border-top-color: #4b5563;
+  border-top: 1px solid var(--lf-border-secondary);
 }
 
 .lf-action-node-param {
@@ -743,19 +697,14 @@
 }
 
 .lf-action-param-key {
-  color: #888;
+  color: var(--lf-text-muted);
   font-weight: 500;
 }
 
 .lf-action-param-val {
-  color: #333;
+  color: var(--lf-text-primary);
   font-family: monospace;
   font-size: 11px;
-}
-
-[data-theme="dark"] .lf-action-param-val,
-.dark .lf-action-param-val {
-  color: #d1d5db;
 }
 
 /* ===== Remote Cursors (Realtime Collaboration) ===== */
@@ -791,8 +740,8 @@
 .pipeline-node {
   min-width: 180px;
   border-radius: 8px;
-  border: 2px solid #e2e8f0;
-  background: white;
+  border: 2px solid var(--lf-node-border);
+  background: var(--lf-node-bg);
   overflow: hidden;
   font-size: 13px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
@@ -815,7 +764,7 @@
 
 .pipeline-node-preview {
   font-size: 11px;
-  background: #f8fafc;
+  background: var(--lf-surface-secondary);
   padding: 4px 6px;
   border-radius: 4px;
   margin: 0;
@@ -828,7 +777,7 @@
 .pipeline-node-code {
   display: block;
   font-size: 11px;
-  background: #f8fafc;
+  background: var(--lf-surface-secondary);
   padding: 4px 6px;
   border-radius: 4px;
   color: #7c3aed;
@@ -864,7 +813,7 @@
 
 .pipeline-node-output {
   font-size: 11px;
-  background: #f8fafc;
+  background: var(--lf-surface-secondary);
   padding: 4px 6px;
   border-radius: 4px;
   margin: 0;
@@ -876,7 +825,7 @@
 }
 
 .pipeline-node-output.has-data {
-  color: #1e293b;
+  color: var(--lf-text-primary);
 }
 
 /* Status badges */
@@ -998,25 +947,4 @@
   to {
     stroke-dashoffset: -24;
   }
-}
-
-/* Dark mode */
-[data-theme="dark"] .pipeline-node,
-.dark .pipeline-node {
-  background: #1e293b;
-  border-color: #334155;
-}
-
-[data-theme="dark"] .pipeline-node-preview,
-.dark .pipeline-node-preview,
-[data-theme="dark"] .pipeline-node-code,
-.dark .pipeline-node-code,
-[data-theme="dark"] .pipeline-node-output,
-.dark .pipeline-node-output {
-  background: #0f172a;
-}
-
-[data-theme="dark"] .pipeline-node-output.has-data,
-.dark .pipeline-node-output.has-data {
-  color: #e2e8f0;
 }

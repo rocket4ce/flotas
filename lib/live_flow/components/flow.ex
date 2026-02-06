@@ -38,6 +38,7 @@ defmodule LiveFlow.Components.Flow do
     * `:background` - Background pattern (:dots, :lines, :cross, nil)
     * `:minimap` - Show minimap (default: false)
     * `:controls` - Show zoom controls (default: false)
+    * `:theme` - LiveFlow theme name (default: nil, uses default theme or inherits from app)
   """
 
   use Phoenix.LiveComponent
@@ -61,7 +62,8 @@ defmodule LiveFlow.Components.Flow do
     nodes_draggable: true,
     nodes_connectable: true,
     elements_selectable: true,
-    delete_key_code: "Backspace"
+    delete_key_code: "Backspace",
+    theme: nil
   }
 
   @impl true
@@ -119,6 +121,7 @@ defmodule LiveFlow.Components.Flow do
       class="lf-container"
       phx-hook="LiveFlow"
       phx-target={@myself}
+      data-lf-theme={@opts[:theme]}
       data-min-zoom={@opts.min_zoom}
       data-max-zoom={@opts.max_zoom}
       data-pan-on-drag={@opts.pan_on_drag}

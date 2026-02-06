@@ -104,5 +104,18 @@
 
 /* This file is for your main application CSS */
 
+/* LiveFlow theme plugin. Define custom themes for the flow diagram library.
+   Built-in themes: "light" (default) and "dark".
+   Create your own by adding another @plugin block with custom --lf-* variables. */
+@plugin "../vendor/liveflow-theme" {
+  name: "light";
+  default: true;
+}
+
+@plugin "../vendor/liveflow-theme" {
+  name: "dark";
+  prefersdark: true;
+}
+
 /* LiveFlow - Interactive flow diagram library */
 @import "./live_flow.css";
