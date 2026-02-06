@@ -99,24 +99,23 @@ defmodule LiveFlow.State do
   end
 
   @doc """
-  Updates a node by ID with the given attributes.
-  """
-  @spec update_node(t(), String.t(), keyword()) :: t()
-  def update_node(%__MODULE__{nodes: nodes} = state, id, attrs) do
-    case Map.get(nodes, id) do
-      nil -> state
-      node -> %{state | nodes: Map.put(nodes, id, Node.update(node, attrs))}
-    end
-  end
+  Updates a node by ID with the given attributes or function.
 
-  @doc """
-  Updates a node using a function.
+  When passed a keyword list, updates the node with those attributes.
+  When passed a function, applies the function to the node.
   """
-  @spec update_node(t(), String.t(), (Node.t() -> Node.t())) :: t()
+  @spec update_node(t(), String.t(), keyword() | (Node.t() -> Node.t())) :: t()
   def update_node(%__MODULE__{nodes: nodes} = state, id, fun) when is_function(fun, 1) do
     case Map.get(nodes, id) do
       nil -> state
       node -> %{state | nodes: Map.put(nodes, id, fun.(node))}
+    end
+  end
+
+  def update_node(%__MODULE__{nodes: nodes} = state, id, attrs) do
+    case Map.get(nodes, id) do
+      nil -> state
+      node -> %{state | nodes: Map.put(nodes, id, Node.update(node, attrs))}
     end
   end
 
