@@ -122,6 +122,7 @@ defmodule FlotasWeb.FlowRealtimeLive do
           <div
             id="cursor-overlay"
             phx-hook="CursorOverlay"
+            phx-update="ignore"
             data-user-id={@user_id}
             style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:50;overflow:hidden;"
           >
