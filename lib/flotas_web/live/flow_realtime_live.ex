@@ -295,9 +295,10 @@ defmodule FlotasWeb.FlowRealtimeLive do
   end
 
   @impl true
-  def handle_event("lf:viewport_change", _params, socket) do
+  def handle_event("lf:viewport_change", params, socket) do
     # Viewport is per-user, not broadcast
-    {:noreply, socket}
+    flow = State.update_viewport(socket.assigns.flow, params)
+    {:noreply, assign(socket, flow: flow)}
   end
 
   # Catch-all for other lf: events

@@ -53,6 +53,25 @@ export const LiveFlowHook = {
     this.setupResizeObserver();
     this.setupNodeObserver();
 
+    // Register server-pushed event handlers
+    this.handleEvent('lf:fit_view', (payload) => {
+      this.panZoom.fitView(payload.padding, payload.duration);
+    });
+    this.handleEvent('lf:zoom_to', (payload) => {
+      this.panZoom.zoomTo(payload.zoom, payload.duration);
+    });
+    this.handleEvent('lf:pan_to', (payload) => {
+      this.panZoom.animateViewport(this.viewport, {
+        x: payload.x,
+        y: payload.y,
+        zoom: this.viewport.zoom
+      }, payload.duration || 200);
+    });
+    this.handleEvent('lf:set_viewport', (payload) => {
+      this.viewport = { x: payload.x, y: payload.y, zoom: payload.zoom };
+      this.applyViewportTransform();
+    });
+
     // Measure initial nodes after first render
     requestAnimationFrame(() => {
       this.measureNodes();
@@ -449,28 +468,4 @@ export const LiveFlowHook = {
   pushViewportChange() {
     this.pushEvent('lf:viewport_change', this.viewport);
   },
-
-  // ===== Server Commands =====
-
-  handleEvent(event, payload) {
-    switch (event) {
-      case 'lf:fit_view':
-        this.panZoom.fitView(payload.padding, payload.duration);
-        break;
-      case 'lf:zoom_to':
-        this.panZoom.zoomTo(payload.zoom, payload.duration);
-        break;
-      case 'lf:pan_to':
-        this.panZoom.animateViewport(this.viewport, {
-          x: payload.x,
-          y: payload.y,
-          zoom: this.viewport.zoom
-        }, payload.duration || 200);
-        break;
-      case 'lf:set_viewport':
-        this.viewport = { x: payload.x, y: payload.y, zoom: payload.zoom };
-        this.applyViewportTransform();
-        break;
-    }
-  }
 };
