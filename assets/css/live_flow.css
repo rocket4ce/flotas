@@ -184,7 +184,7 @@
 }
 
 .lf-edge-label-wrapper {
-  pointer-events: none;
+  pointer-events: all;
   overflow: visible;
 }
 
@@ -200,6 +200,34 @@
   border-radius: 4px;
   border: 1px solid var(--lf-node-border);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  cursor: text;
+}
+
+.lf-edge-label:hover {
+  border-color: var(--lf-node-selected-border, #3b82f6);
+}
+
+/* ===== Edge Label Editing ===== */
+
+.lf-edge-label-editing {
+  pointer-events: all;
+  overflow: visible;
+}
+
+.lf-edge-label-input {
+  width: 100%;
+  min-width: 60px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lf-text-primary);
+  background: var(--lf-node-bg);
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 2px solid var(--lf-node-selected-border, #3b82f6);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+  outline: none;
+  text-align: center;
+  font-family: inherit;
 }
 
 /* ===== Edge Delete Button ===== */
@@ -984,4 +1012,151 @@
   color: white;
   white-space: nowrap;
   font-weight: 500;
+}
+
+/* ===== Keyboard Shortcuts Panel ===== */
+
+.lf-shortcuts-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(2px);
+}
+
+.lf-shortcuts-panel {
+  background: var(--lf-node-bg, white);
+  border: 1px solid var(--lf-node-border, #e2e2e2);
+  border-radius: 12px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+  max-width: 420px;
+  width: 90%;
+  max-height: 80vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.lf-shortcuts-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--lf-node-border, #e2e2e2);
+}
+
+.lf-shortcuts-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--lf-text-primary, #1a1a1a);
+}
+
+.lf-shortcuts-close {
+  background: none;
+  border: none;
+  font-size: 22px;
+  cursor: pointer;
+  color: var(--lf-text-muted, #888);
+  padding: 0 4px;
+  line-height: 1;
+}
+
+.lf-shortcuts-close:hover {
+  color: var(--lf-text-primary, #1a1a1a);
+}
+
+.lf-shortcuts-body {
+  padding: 12px 20px 20px;
+  overflow-y: auto;
+}
+
+.lf-shortcuts-section {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--lf-text-muted, #888);
+  margin-top: 14px;
+  margin-bottom: 6px;
+}
+
+.lf-shortcuts-section:first-child {
+  margin-top: 4px;
+}
+
+.lf-shortcuts-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 0;
+}
+
+.lf-shortcuts-keys {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.lf-shortcuts-keys kbd {
+  display: inline-block;
+  padding: 2px 7px;
+  font-size: 12px;
+  font-family: inherit;
+  background: var(--lf-background, #f8f8f8);
+  border: 1px solid var(--lf-node-border, #e2e2e2);
+  border-radius: 4px;
+  color: var(--lf-text-primary, #1a1a1a);
+  min-width: 24px;
+  text-align: center;
+}
+
+.lf-shortcuts-desc {
+  font-size: 13px;
+  color: var(--lf-text-primary, #1a1a1a);
+}
+
+/* ===== Touch/Mobile Optimizations ===== */
+
+@media (pointer: coarse) {
+  /* Larger handles on touch devices */
+  .lf-container {
+    --lf-handle-size: 14px;
+  }
+
+  /* Larger edge interaction area */
+  .lf-edge-interaction {
+    stroke-width: 30px !important;
+  }
+
+  /* Larger edge delete button */
+  .lf-edge-delete-btn {
+    width: 32px;
+    height: 32px;
+  }
+
+  .lf-edge-delete-wrapper {
+    width: 32px;
+    height: 32px;
+  }
+
+  /* Larger controls buttons */
+  .lf-controls-btn {
+    width: 36px;
+    height: 36px;
+    font-size: 18px;
+  }
+
+  /* Prevent text selection during touch interactions */
+  .lf-container * {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Edge label needs bigger tap target */
+  .lf-edge-label {
+    padding: 4px 12px;
+    font-size: 13px;
+  }
 }

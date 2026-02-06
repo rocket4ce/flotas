@@ -60,6 +60,12 @@ defmodule FlotasWeb.FlowDemoLive do
               class="hidden"
               phx-hook="FileImport"
             />
+            <button class="btn btn-sm btn-outline" phx-click={JS.dispatch("lf:export-svg", to: "#demo-flow")}>
+              SVG
+            </button>
+            <button class="btn btn-sm btn-outline" phx-click={JS.dispatch("lf:export-png", to: "#demo-flow")}>
+              PNG
+            </button>
             <div class="divider divider-horizontal mx-1"></div>
             <form phx-change="change_theme" class="flex items-center gap-2">
               <label class="text-sm font-medium">Theme:</label>
@@ -162,6 +168,16 @@ defmodule FlotasWeb.FlowDemoLive do
   end
 
   @impl true
+  def handle_event("export_svg", _params, socket) do
+    {:noreply, push_event(socket, "lf:export_svg", %{})}
+  end
+
+  @impl true
+  def handle_event("export_png", _params, socket) do
+    {:noreply, push_event(socket, "lf:export_png", %{})}
+  end
+
+  @impl true
   def handle_event("import_json", %{"content" => content}, socket) do
     case Serializer.from_json(content) do
       {:ok, flow} ->
@@ -250,6 +266,13 @@ defmodule FlotasWeb.FlowDemoLive do
   def handle_event("lf:connect_cancel", _params, socket) do
     # Connection was cancelled (dropped outside a valid target)
     {:noreply, socket}
+  end
+
+  @impl true
+  def handle_event("lf:edge_label_change", %{"id" => id, "label" => label}, socket) do
+    history = History.push(socket.assigns.history, socket.assigns.flow)
+    flow = State.update_edge(socket.assigns.flow, id, label: label)
+    {:noreply, assign(socket, flow: flow, history: history)}
   end
 
   @impl true

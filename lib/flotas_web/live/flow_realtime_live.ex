@@ -9,7 +9,7 @@ defmodule FlotasWeb.FlowRealtimeLive do
 
   use FlotasWeb, :live_view
 
-  alias LiveFlow.{State, History, Clipboard, Validation}
+  alias LiveFlow.{State, History, Clipboard, Validation, Serializer}
   alias LiveFlow.Collaboration
   alias LiveFlow.Collaboration.User
   alias Flotas.FlowRealtimeStore
@@ -50,6 +50,28 @@ defmodule FlotasWeb.FlowRealtimeLive do
               </button>
               <button class="btn btn-sm" phx-click="fit_view">
                 Fit View
+              </button>
+              <button class="btn btn-sm btn-outline" phx-click="export_json">
+                Export JSON
+              </button>
+              <button
+                class="btn btn-sm btn-outline"
+                onclick="document.getElementById('import-file-input').click()"
+              >
+                Import JSON
+              </button>
+              <input
+                type="file"
+                id="import-file-input"
+                accept=".json"
+                class="hidden"
+                phx-hook="FileImport"
+              />
+              <button class="btn btn-sm btn-outline" phx-click="export_svg">
+                SVG
+              </button>
+              <button class="btn btn-sm btn-outline" phx-click="export_png">
+                PNG
               </button>
             </div>
           </div>
@@ -109,6 +131,34 @@ defmodule FlotasWeb.FlowRealtimeLive do
     socket = Collaboration.broadcast_change(socket, {:flow_reset, flow})
 
     {:noreply, assign(socket, flow: flow, history: History.new(), clipboard: Clipboard.new())}
+  end
+
+  @impl true
+  def handle_event("export_json", _params, socket) do
+    json = Serializer.to_json(socket.assigns.flow)
+    {:noreply, push_event(socket, "lf:download_file", %{content: json, filename: "flow.json", type: "application/json"})}
+  end
+
+  @impl true
+  def handle_event("export_svg", _params, socket) do
+    {:noreply, push_event(socket, "lf:export_svg", %{})}
+  end
+
+  @impl true
+  def handle_event("export_png", _params, socket) do
+    {:noreply, push_event(socket, "lf:export_png", %{})}
+  end
+
+  @impl true
+  def handle_event("import_json", %{"content" => content}, socket) do
+    case Serializer.from_json(content) do
+      {:ok, flow} ->
+        history = History.push(socket.assigns.history, socket.assigns.flow)
+        {:noreply, assign(socket, flow: flow, history: history)}
+
+      {:error, reason} ->
+        {:noreply, put_flash(socket, :error, "Import failed: #{reason}")}
+    end
   end
 
   @impl true
@@ -221,6 +271,14 @@ defmodule FlotasWeb.FlowRealtimeLive do
   def handle_event("lf:cursor_move", %{"x" => x, "y" => y}, socket) do
     socket = Collaboration.broadcast_cursor(socket, x, y)
     {:noreply, socket}
+  end
+
+  @impl true
+  def handle_event("lf:edge_label_change", %{"id" => id, "label" => label}, socket) do
+    history = History.push(socket.assigns.history, socket.assigns.flow)
+    flow = State.update_edge(socket.assigns.flow, id, label: label)
+    Collaboration.broadcast_change(socket, {:edge_label, id, label})
+    {:noreply, assign(socket, flow: flow, history: history)}
   end
 
   @impl true

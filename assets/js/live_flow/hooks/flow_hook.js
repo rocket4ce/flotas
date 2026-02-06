@@ -11,6 +11,7 @@ import { NodeDragManager } from '../interaction/node_drag.js';
 import { ConnectionManager } from '../interaction/connection.js';
 import { SelectionManager } from '../interaction/selection.js';
 import { CursorManager } from '../interaction/cursor.js';
+import { exportSVG, exportPNG, downloadString, downloadBlob } from '../utils/export.js';
 
 export const LiveFlowHook = {
   mounted() {
@@ -91,6 +92,30 @@ export const LiveFlowHook = {
       }
     });
 
+    // Export handlers — expose globally and listen for DOM events
+    const self = this;
+    window.LiveFlowExport = {
+      exportSVG() {
+        const svgString = exportSVG(self.container);
+        if (svgString) {
+          downloadString(svgString, 'flow.svg', 'image/svg+xml');
+        }
+      },
+      exportPNG() {
+        exportPNG(self.container).then(blob => {
+          downloadBlob(blob, 'flow.png');
+        }).catch(err => console.error('PNG export failed:', err));
+      }
+    };
+
+    // Listen for DOM events dispatched via JS.dispatch (stays in user gesture context)
+    this.el.addEventListener('lf:export-svg', () => window.LiveFlowExport.exportSVG());
+    this.el.addEventListener('lf:export-png', () => window.LiveFlowExport.exportPNG());
+
+    // Also support push_event from server
+    this.handleEvent('lf:export_svg', () => window.LiveFlowExport.exportSVG());
+    this.handleEvent('lf:export_png', () => window.LiveFlowExport.exportPNG());
+
     // Measure initial nodes after first render
     requestAnimationFrame(() => {
       this.measureNodes();
@@ -143,6 +168,10 @@ export const LiveFlowHook = {
     this.container.addEventListener('touchmove', this.onTouchMove.bind(this), { passive: false });
     this.container.addEventListener('touchend', this.onTouchEnd.bind(this));
 
+    // Edge label double-click editing
+    this.onEdgeLabelDblClick = this.onEdgeLabelDblClick.bind(this);
+    this.container.addEventListener('dblclick', this.onEdgeLabelDblClick);
+
     // Keyboard
     document.addEventListener('keydown', this.onKeyDown);
     document.addEventListener('keyup', this.onKeyUp);
@@ -154,6 +183,7 @@ export const LiveFlowHook = {
     this.container.removeEventListener('mousemove', this.onMouseMove);
     this.container.removeEventListener('mouseup', this.onMouseUp);
     this.container.removeEventListener('mouseleave', this.onMouseUp);
+    this.container.removeEventListener('dblclick', this.onEdgeLabelDblClick);
     document.removeEventListener('keydown', this.onKeyDown);
     document.removeEventListener('keyup', this.onKeyUp);
   },
@@ -402,25 +432,129 @@ export const LiveFlowHook = {
     this.interactionMode = null;
   },
 
+  // ===== Touch Support =====
+
+  _touchState: null,
+
   onTouchStart(event) {
-    if (event.touches.length === 1) {
+    const touches = event.touches;
+
+    if (touches.length === 2) {
+      // Pinch-to-zoom / two-finger pan start
       event.preventDefault();
-      this.onMouseDown(this.touchToMouse(event));
+      this._cancelLongPress();
+      // If single-touch was active, cancel it
+      if (this.interactionMode === 'drag' || this.interactionMode === 'pan') {
+        this.onMouseUp(event);
+      }
+      this._touchState = {
+        type: 'pinch',
+        startDist: this._touchDistance(touches),
+        startZoom: this.viewport.zoom,
+        startMidX: (touches[0].clientX + touches[1].clientX) / 2,
+        startMidY: (touches[0].clientY + touches[1].clientY) / 2,
+        lastMidX: (touches[0].clientX + touches[1].clientX) / 2,
+        lastMidY: (touches[0].clientY + touches[1].clientY) / 2,
+        startVpX: this.viewport.x,
+        startVpY: this.viewport.y
+      };
+      return;
+    }
+
+    if (touches.length === 1) {
+      event.preventDefault();
+      const touch = touches[0];
+      const target = touch.target;
+
+      // Check if touching a node
+      const nodeEl = target.closest('.lf-node-wrapper');
+      if (nodeEl) {
+        // Start long-press timer for selection
+        this._longPressTimer = setTimeout(() => {
+          this._longPressTimer = null;
+          // Trigger a selection event (node already gets selected by mousedown)
+        }, 500);
+      }
+
+      this._touchState = { type: 'single', startX: touch.clientX, startY: touch.clientY };
+      this.onMouseDown(this._touchToMouse(event));
     }
   },
 
   onTouchMove(event) {
-    if (event.touches.length === 1) {
+    const touches = event.touches;
+
+    if (touches.length === 2 && this._touchState?.type === 'pinch') {
       event.preventDefault();
-      this.onMouseMove(this.touchToMouse(event));
+      const ts = this._touchState;
+      const currentDist = this._touchDistance(touches);
+      const midX = (touches[0].clientX + touches[1].clientX) / 2;
+      const midY = (touches[0].clientY + touches[1].clientY) / 2;
+
+      // Pinch zoom
+      const scale = currentDist / ts.startDist;
+      const newZoom = Math.max(
+        this.config.minZoom,
+        Math.min(this.config.maxZoom, ts.startZoom * scale)
+      );
+
+      // Pan (mid-point movement)
+      const panDx = midX - ts.lastMidX;
+      const panDy = midY - ts.lastMidY;
+
+      // Zoom towards midpoint
+      const zoomScale = newZoom / this.viewport.zoom;
+      this.viewport = {
+        x: midX - (midX - this.viewport.x) * zoomScale + panDx,
+        y: midY - (midY - this.viewport.y) * zoomScale + panDy,
+        zoom: newZoom
+      };
+
+      ts.lastMidX = midX;
+      ts.lastMidY = midY;
+
+      this.applyViewportTransform();
+      this.panZoom.throttledPushViewport();
+      return;
+    }
+
+    if (touches.length === 1 && this._touchState?.type === 'single') {
+      event.preventDefault();
+      // Cancel long-press if finger moved significantly
+      const touch = touches[0];
+      const dx = touch.clientX - this._touchState.startX;
+      const dy = touch.clientY - this._touchState.startY;
+      if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
+        this._cancelLongPress();
+      }
+      this.onMouseMove(this._touchToMouse(event));
     }
   },
 
   onTouchEnd(event) {
+    this._cancelLongPress();
+
+    if (this._touchState?.type === 'pinch') {
+      // End of pinch — don't trigger mouse events
+      if (event.touches.length === 0) {
+        this._touchState = null;
+        this.pushViewportChange();
+      } else if (event.touches.length === 1) {
+        // Went from 2 fingers to 1 — transition to single touch pan
+        this._touchState = {
+          type: 'single',
+          startX: event.touches[0].clientX,
+          startY: event.touches[0].clientY
+        };
+      }
+      return;
+    }
+
+    this._touchState = null;
     this.onMouseUp(event);
   },
 
-  touchToMouse(event) {
+  _touchToMouse(event) {
     const touch = event.touches[0] || event.changedTouches[0];
     return {
       clientX: touch.clientX,
@@ -431,6 +565,19 @@ export const LiveFlowHook = {
       ctrlKey: false,
       metaKey: false
     };
+  },
+
+  _touchDistance(touches) {
+    const dx = touches[0].clientX - touches[1].clientX;
+    const dy = touches[0].clientY - touches[1].clientY;
+    return Math.sqrt(dx * dx + dy * dy);
+  },
+
+  _cancelLongPress() {
+    if (this._longPressTimer) {
+      clearTimeout(this._longPressTimer);
+      this._longPressTimer = null;
+    }
   },
 
   onKeyDown(event) {
@@ -498,8 +645,19 @@ export const LiveFlowHook = {
       }
     }
 
-    // Escape - clear selection
+    // Keyboard shortcuts panel (? key)
+    if (key === '?' && !ctrl && !event.shiftKey) {
+      event.preventDefault();
+      this.toggleShortcutsPanel();
+      return;
+    }
+
+    // Escape - clear selection or close shortcuts panel
     if (key === 'Escape') {
+      if (this.shortcutsPanelVisible) {
+        this.toggleShortcutsPanel();
+        return;
+      }
       this.selection.clearSelection();
       if (this.connection.isConnecting()) {
         this.connection.endConnection({ clientX: 0, clientY: 0 });
@@ -509,6 +667,165 @@ export const LiveFlowHook = {
 
   onKeyUp(event) {
     // Handle key up events if needed
+  },
+
+  // ===== Edge Label Editing =====
+
+  onEdgeLabelDblClick(event) {
+    const labelEl = event.target.closest('.lf-edge-label');
+    if (!labelEl) return;
+
+    const edgeGroup = labelEl.closest('[data-edge-id]');
+    if (!edgeGroup) return;
+
+    const edgeId = edgeGroup.dataset.edgeId;
+    const currentText = labelEl.textContent.trim();
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    const wrapper = labelEl.closest('.lf-edge-label-wrapper');
+    if (!wrapper) return;
+
+    wrapper.classList.add('lf-edge-label-editing');
+    const originalHTML = labelEl.innerHTML;
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'lf-edge-label-input';
+    input.value = currentText;
+
+    labelEl.textContent = '';
+    labelEl.style.padding = '0';
+    labelEl.style.border = 'none';
+    labelEl.style.background = 'none';
+    labelEl.style.boxShadow = 'none';
+    labelEl.appendChild(input);
+
+    input.focus();
+    input.select();
+
+    const commit = () => {
+      const newText = input.value.trim();
+      wrapper.classList.remove('lf-edge-label-editing');
+      labelEl.style.padding = '';
+      labelEl.style.border = '';
+      labelEl.style.background = '';
+      labelEl.style.boxShadow = '';
+
+      if (newText !== currentText) {
+        this.pushEvent('lf:edge_label_change', { id: edgeId, label: newText || null });
+      }
+
+      labelEl.textContent = newText || currentText;
+    };
+
+    let committed = false;
+    const safeCommit = () => {
+      if (committed) return;
+      committed = true;
+      commit();
+    };
+
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        safeCommit();
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        committed = true;
+        wrapper.classList.remove('lf-edge-label-editing');
+        labelEl.style.padding = '';
+        labelEl.style.border = '';
+        labelEl.style.background = '';
+        labelEl.style.boxShadow = '';
+        labelEl.textContent = currentText;
+      }
+      e.stopPropagation();
+    });
+
+    input.addEventListener('blur', () => safeCommit());
+    input.addEventListener('mousedown', (e) => e.stopPropagation());
+  },
+
+  // ===== Keyboard Shortcuts Panel =====
+
+  shortcutsPanelVisible: false,
+
+  toggleShortcutsPanel() {
+    if (this.shortcutsPanelVisible) {
+      this.hideShortcutsPanel();
+    } else {
+      this.showShortcutsPanel();
+    }
+  },
+
+  showShortcutsPanel() {
+    if (this.shortcutsPanelVisible) return;
+    this.shortcutsPanelVisible = true;
+
+    const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
+    const mod = isMac ? '\u2318' : 'Ctrl';
+
+    const shortcuts = [
+      { section: 'General' },
+      { keys: '?', desc: 'Toggle shortcuts panel' },
+      { keys: 'Escape', desc: 'Clear selection / Cancel' },
+      { keys: 'Delete / Backspace', desc: 'Delete selected' },
+      { keys: `${mod}+A`, desc: 'Select all' },
+      { section: 'History' },
+      { keys: `${mod}+Z`, desc: 'Undo' },
+      { keys: `${mod}+Shift+Z`, desc: 'Redo' },
+      { section: 'Clipboard' },
+      { keys: `${mod}+C`, desc: 'Copy selected' },
+      { keys: `${mod}+X`, desc: 'Cut selected' },
+      { keys: `${mod}+V`, desc: 'Paste' },
+      { keys: `${mod}+D`, desc: 'Duplicate selected' },
+      { section: 'Navigation' },
+      { keys: 'Scroll', desc: 'Zoom in/out' },
+      { keys: 'Click + Drag', desc: 'Pan canvas' },
+      { keys: 'Shift + Drag', desc: 'Box selection' },
+    ];
+
+    const overlay = document.createElement('div');
+    overlay.className = 'lf-shortcuts-overlay';
+    overlay.setAttribute('data-lf-shortcuts', '');
+
+    const panel = document.createElement('div');
+    panel.className = 'lf-shortcuts-panel';
+
+    let html = '<div class="lf-shortcuts-header">' +
+      '<span class="lf-shortcuts-title">Keyboard Shortcuts</span>' +
+      '<button class="lf-shortcuts-close">\u00D7</button>' +
+      '</div><div class="lf-shortcuts-body">';
+
+    for (const item of shortcuts) {
+      if (item.section) {
+        html += `<div class="lf-shortcuts-section">${item.section}</div>`;
+      } else {
+        html += `<div class="lf-shortcuts-row">` +
+          `<span class="lf-shortcuts-keys">${item.keys.split('+').map(k => `<kbd>${k.trim()}</kbd>`).join(' + ')}</span>` +
+          `<span class="lf-shortcuts-desc">${item.desc}</span>` +
+          `</div>`;
+      }
+    }
+
+    html += '</div>';
+    panel.innerHTML = html;
+    overlay.appendChild(panel);
+    this.container.appendChild(overlay);
+
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay || e.target.closest('.lf-shortcuts-close')) {
+        this.hideShortcutsPanel();
+      }
+    });
+  },
+
+  hideShortcutsPanel() {
+    this.shortcutsPanelVisible = false;
+    const overlay = this.container.querySelector('[data-lf-shortcuts]');
+    if (overlay) overlay.remove();
   },
 
   // ===== Viewport Operations =====

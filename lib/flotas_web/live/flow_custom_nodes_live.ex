@@ -10,7 +10,7 @@ defmodule FlotasWeb.FlowCustomNodesLive do
 
   use FlotasWeb, :live_view
 
-  alias LiveFlow.{State, Node, Edge, Handle, History, Clipboard}
+  alias LiveFlow.{State, Node, Edge, Handle, History, Clipboard, Serializer}
   alias LiveFlow.Validation
 
   @impl true
@@ -59,6 +59,29 @@ defmodule FlotasWeb.FlowCustomNodesLive do
             </button>
             <button class="btn btn-sm" phx-click="fit_view">
               Fit View
+            </button>
+            <div class="divider divider-horizontal mx-1"></div>
+            <button class="btn btn-sm btn-outline" phx-click="export_json">
+              Export JSON
+            </button>
+            <button
+              class="btn btn-sm btn-outline"
+              onclick="document.getElementById('import-file-input').click()"
+            >
+              Import JSON
+            </button>
+            <input
+              type="file"
+              id="import-file-input"
+              accept=".json"
+              class="hidden"
+              phx-hook="FileImport"
+            />
+            <button class="btn btn-sm btn-outline" phx-click="export_svg">
+              SVG
+            </button>
+            <button class="btn btn-sm btn-outline" phx-click="export_png">
+              PNG
             </button>
             <div class="divider divider-horizontal mx-1"></div>
             <form phx-change="change_theme" class="flex items-center gap-2">
@@ -316,6 +339,34 @@ defmodule FlotasWeb.FlowCustomNodesLive do
   end
 
   @impl true
+  def handle_event("export_json", _params, socket) do
+    json = Serializer.to_json(socket.assigns.flow)
+    {:noreply, push_event(socket, "lf:download_file", %{content: json, filename: "flow.json", type: "application/json"})}
+  end
+
+  @impl true
+  def handle_event("export_svg", _params, socket) do
+    {:noreply, push_event(socket, "lf:export_svg", %{})}
+  end
+
+  @impl true
+  def handle_event("export_png", _params, socket) do
+    {:noreply, push_event(socket, "lf:export_png", %{})}
+  end
+
+  @impl true
+  def handle_event("import_json", %{"content" => content}, socket) do
+    case Serializer.from_json(content) do
+      {:ok, flow} ->
+        history = History.push(socket.assigns.history, socket.assigns.flow)
+        {:noreply, assign(socket, flow: flow, history: history)}
+
+      {:error, reason} ->
+        {:noreply, put_flash(socket, :error, "Import failed: #{reason}")}
+    end
+  end
+
+  @impl true
   def handle_event("fit_view", _params, socket) do
     send_update(LiveFlow.Components.Flow, id: "custom-nodes-flow", fit_view: true)
     {:noreply, socket}
@@ -383,6 +434,13 @@ defmodule FlotasWeb.FlowCustomNodesLive do
   def handle_event("lf:delete_selected", _params, socket) do
     history = History.push(socket.assigns.history, socket.assigns.flow)
     flow = State.delete_selected(socket.assigns.flow)
+    {:noreply, assign(socket, flow: flow, history: history)}
+  end
+
+  @impl true
+  def handle_event("lf:edge_label_change", %{"id" => id, "label" => label}, socket) do
+    history = History.push(socket.assigns.history, socket.assigns.flow)
+    flow = State.update_edge(socket.assigns.flow, id, label: label)
     {:noreply, assign(socket, flow: flow, history: history)}
   end
 
