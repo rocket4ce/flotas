@@ -118,6 +118,76 @@ defmodule FlotasWeb.FlowDemoLive do
   end
 
   @impl true
+  def handle_event("lf:selection_change", %{"nodes" => node_ids, "edges" => edge_ids}, socket) do
+    # Update the flow state with new selection
+    flow =
+      socket.assigns.flow
+      |> Map.put(:selected_nodes, MapSet.new(node_ids))
+      |> Map.put(:selected_edges, MapSet.new(edge_ids))
+
+    # Also update individual node/edge selected flags
+    nodes =
+      Enum.reduce(flow.nodes, %{}, fn {id, node}, acc ->
+        Map.put(acc, id, %{node | selected: id in node_ids})
+      end)
+
+    edges =
+      Enum.reduce(flow.edges, %{}, fn {id, edge}, acc ->
+        Map.put(acc, id, %{edge | selected: id in edge_ids})
+      end)
+
+    flow = %{flow | nodes: nodes, edges: edges}
+
+    {:noreply, assign(socket, flow: flow)}
+  end
+
+  @impl true
+  def handle_event("lf:node_change", %{"changes" => changes}, socket) do
+    # Apply node changes (position, dragging state, etc.)
+    flow =
+      Enum.reduce(changes, socket.assigns.flow, fn change, acc ->
+        apply_node_change(acc, change)
+      end)
+
+    {:noreply, assign(socket, flow: flow)}
+  end
+
+  defp apply_node_change(flow, %{"type" => "position", "id" => id, "position" => pos} = change) do
+    case Map.get(flow.nodes, id) do
+      nil ->
+        flow
+
+      node ->
+        updated_node = %{
+          node
+          | position: %{x: pos["x"] / 1, y: pos["y"] / 1},
+            dragging: Map.get(change, "dragging", false)
+        }
+
+        %{flow | nodes: Map.put(flow.nodes, id, updated_node)}
+    end
+  end
+
+  defp apply_node_change(flow, %{"type" => "dimensions", "id" => id} = change) do
+    case Map.get(flow.nodes, id) do
+      nil ->
+        flow
+
+      node ->
+        updated_node = %{
+          node
+          | width: Map.get(change, "width"),
+            height: Map.get(change, "height"),
+            measured: true
+        }
+
+        %{flow | nodes: Map.put(flow.nodes, id, updated_node)}
+    end
+  end
+
+  defp apply_node_change(flow, _change), do: flow
+
+  @impl true
   def handle_info({:nodes_change, _changes}, socket) do
     # Changes are already applied in the Flow component
     {:noreply, socket}
