@@ -75,29 +75,27 @@ defmodule FlotasWeb.FlowPipelineLive do
           </div>
         </div>
 
-        <div class="flex-1 flex">
-          <div class="flex-1 relative">
-            <.live_component
-              module={LiveFlow.Components.Flow}
-              id="pipeline-flow"
-              flow={@flow}
-              opts={
-                %{
-                  controls: true,
-                  minimap: true,
-                  background: :dots,
-                  fit_view_on_init: true,
-                  snap_to_grid: true,
-                  snap_grid: {20, 20}
-                }
+        <div class="flex-1 relative">
+          <.live_component
+            module={LiveFlow.Components.Flow}
+            id="pipeline-flow"
+            flow={@flow}
+            opts={
+              %{
+                controls: true,
+                minimap: true,
+                background: :dots,
+                fit_view_on_init: true,
+                snap_to_grid: true,
+                snap_grid: {20, 20}
               }
-              node_types={@node_types}
-            />
-          </div>
+            }
+            node_types={@node_types}
+          />
 
           <div
             :if={@selected_output}
-            class="w-80 border-l border-base-300 bg-base-100 overflow-y-auto"
+            class="absolute top-2 right-2 w-80 max-h-[calc(100%-1rem)] border border-base-300 bg-base-100 rounded-lg shadow-lg overflow-y-auto z-50"
           >
             <.output_panel
               node_id={@selected_output}
@@ -330,14 +328,7 @@ defmodule FlotasWeb.FlowPipelineLive do
 
     flow = %{flow | nodes: nodes, edges: edges}
 
-    # Show output panel for selected node
-    selected_output =
-      case node_ids do
-        [single_id] -> single_id
-        _ -> socket.assigns.selected_output
-      end
-
-    {:noreply, assign(socket, flow: flow, selected_output: selected_output)}
+    {:noreply, assign(socket, flow: flow)}
   end
 
   @impl true
