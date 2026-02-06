@@ -278,6 +278,10 @@ defmodule FlotasWeb.FlowDemoLive do
     end
   end
 
+  defp apply_node_change(flow, %{"type" => "remove", "id" => id}) do
+    State.remove_node(flow, id)
+  end
+
   defp apply_node_change(flow, _change), do: flow
 
   defp create_demo_flow do

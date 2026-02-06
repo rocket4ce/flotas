@@ -253,6 +253,18 @@ export const LiveFlowHook = {
       return;
     }
 
+    // Node delete button click
+    const nodeDeleteBtn = target.closest('.lf-node-delete-btn');
+    if (nodeDeleteBtn) {
+      event.preventDefault();
+      event.stopPropagation();
+      const nodeId = nodeDeleteBtn.dataset.nodeId;
+      if (nodeId) {
+        this.pushNodeChange([{ type: 'remove', id: nodeId }]);
+      }
+      return;
+    }
+
     // Node click
     if (nodeEl) {
       event.preventDefault();

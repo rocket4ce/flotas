@@ -70,6 +70,28 @@ defmodule LiveFlow.Components.NodeWrapper do
         <HandleComponent.source position={:right} node_id={@node.id} />
       <% end %>
 
+      <%!-- Delete button when selected --%>
+      <div
+        :if={@node.selected and @node.deletable}
+        class="lf-node-delete-btn"
+        data-node-id={@node.id}
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="12"
+          height="12"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <polyline points="3 6 5 6 21 6" />
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+        </svg>
+      </div>
+
       <%!-- Node content --%>
       <div class="lf-node-content">
         <%= if @has_custom_renderer do %>
