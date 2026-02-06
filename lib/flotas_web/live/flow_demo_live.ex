@@ -152,6 +152,73 @@ defmodule FlotasWeb.FlowDemoLive do
     {:noreply, assign(socket, flow: flow)}
   end
 
+  # Connection events - these are handled by the Flow component internally,
+  # but we need handlers here in case they bubble up to the parent LiveView
+  @impl true
+  def handle_event("lf:connect_start", _params, socket) do
+    # Connection started - Flow component handles the visual feedback
+    {:noreply, socket}
+  end
+
+  @impl true
+  def handle_event("lf:connect_move", _params, socket) do
+    # Connection line moving - handled by JS hook
+    {:noreply, socket}
+  end
+
+  @impl true
+  def handle_event("lf:connect_end", params, socket) do
+    # Connection completed or cancelled
+    case params do
+      %{"source" => source, "target" => target} when not is_nil(target) ->
+        # Valid connection made - create new edge
+        edge_id = "e-#{System.unique_integer([:positive])}"
+
+        edge =
+          Edge.new(edge_id, source, target,
+            source_handle: params["source_handle"],
+            target_handle: params["target_handle"]
+          )
+
+        flow = State.add_edge(socket.assigns.flow, edge)
+        {:noreply, assign(socket, flow: flow)}
+
+      _ ->
+        # Connection cancelled
+        {:noreply, socket}
+    end
+  end
+
+  @impl true
+  def handle_event("lf:connect_cancel", _params, socket) do
+    # Connection was cancelled (dropped outside a valid target)
+    {:noreply, socket}
+  end
+
+  @impl true
+  def handle_info({:nodes_change, _changes}, socket) do
+    # Changes are already applied in the Flow component
+    {:noreply, socket}
+  end
+
+  @impl true
+  def handle_info({:edges_change, _changes}, socket) do
+    {:noreply, socket}
+  end
+
+  @impl true
+  def handle_info({:connect, edge}, socket) do
+    IO.inspect(edge, label: "New connection")
+    {:noreply, socket}
+  end
+
+  @impl true
+  def handle_info({:lf_node_click, node_id}, socket) do
+    IO.inspect(node_id, label: "Node clicked")
+    {:noreply, socket}
+  end
+
+  # Private helpers for node changes
   defp apply_node_change(flow, %{"type" => "position", "id" => id, "position" => pos} = change) do
     case Map.get(flow.nodes, id) do
       nil ->
@@ -186,29 +253,6 @@ defmodule FlotasWeb.FlowDemoLive do
   end
 
   defp apply_node_change(flow, _change), do: flow
-
-  @impl true
-  def handle_info({:nodes_change, _changes}, socket) do
-    # Changes are already applied in the Flow component
-    {:noreply, socket}
-  end
-
-  @impl true
-  def handle_info({:edges_change, _changes}, socket) do
-    {:noreply, socket}
-  end
-
-  @impl true
-  def handle_info({:connect, edge}, socket) do
-    IO.inspect(edge, label: "New connection")
-    {:noreply, socket}
-  end
-
-  @impl true
-  def handle_info({:lf_node_click, node_id}, socket) do
-    IO.inspect(node_id, label: "Node clicked")
-    {:noreply, socket}
-  end
 
   defp create_demo_flow do
     nodes = [
