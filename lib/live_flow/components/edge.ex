@@ -122,16 +122,10 @@ defmodule LiveFlow.Components.Edge do
         []
       )
 
-    IO.inspect({assigns.from_x, assigns.from_y, assigns.to_x, assigns.to_y, path_result.path},
-      label: "Connection Line Path"
-    )
-
     assigns = assign(assigns, :path, path_result.path)
 
     ~H"""
     <g class="lf-connection-line-group">
-      <circle cx={@from_x} cy={@from_y} r="8" fill="red" />
-      <circle cx={@to_x} cy={@to_y} r="8" fill="blue" />
       <path class="lf-connection-line" d={@path} />
     </g>
     """

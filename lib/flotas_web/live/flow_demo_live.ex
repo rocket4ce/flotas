@@ -201,6 +201,29 @@ defmodule FlotasWeb.FlowDemoLive do
   end
 
   @impl true
+  def handle_event("lf:delete_selected", _params, socket) do
+    flow = State.delete_selected(socket.assigns.flow)
+    {:noreply, assign(socket, flow: flow)}
+  end
+
+  @impl true
+  def handle_event("lf:edge_change", %{"changes" => changes}, socket) do
+    flow =
+      Enum.reduce(changes, socket.assigns.flow, fn
+        %{"type" => "remove", "id" => id}, acc -> State.remove_edge(acc, id)
+        _change, acc -> acc
+      end)
+
+    {:noreply, assign(socket, flow: flow)}
+  end
+
+  # Catch-all for any other lf: events (selection box, etc.)
+  @impl true
+  def handle_event("lf:" <> _event, _params, socket) do
+    {:noreply, socket}
+  end
+
+  @impl true
   def handle_info({:nodes_change, _changes}, socket) do
     # Changes are already applied in the Flow component
     {:noreply, socket}
@@ -213,8 +236,8 @@ defmodule FlotasWeb.FlowDemoLive do
 
   @impl true
   def handle_info({:connect, edge}, socket) do
-    IO.inspect(edge, label: "New connection")
-    {:noreply, socket}
+    flow = State.add_edge(socket.assigns.flow, edge)
+    {:noreply, assign(socket, flow: flow)}
   end
 
   @impl true
