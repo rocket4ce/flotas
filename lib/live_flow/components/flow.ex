@@ -20,7 +20,8 @@ defmodule LiveFlow.Components.Flow do
     * `:id` - Unique ID for the component (required)
     * `:flow` - `LiveFlow.State` struct (required)
     * `:opts` - Configuration options map
-    * `:node_types` - Map of node type atoms to LiveComponent modules
+    * `:node_types` - Map of node type atoms to renderers (function component or LiveComponent module)
+    * `:node_renderer` - Fallback function component for nodes not matched by `node_types`
     * `:on_nodes_change` - Callback for node changes
     * `:on_edges_change` - Callback for edge changes
     * `:on_connect` - Callback when connection is made
@@ -86,6 +87,7 @@ defmodule LiveFlow.Components.Flow do
       |> assign(assigns)
       |> assign(:opts, opts)
       |> assign_new(:node_types, fn -> %{} end)
+      |> assign_new(:node_renderer, fn -> nil end)
       |> assign_new(:on_nodes_change, fn -> nil end)
       |> assign_new(:on_edges_change, fn -> nil end)
       |> assign_new(:on_connect, fn -> nil end)
@@ -175,6 +177,7 @@ defmodule LiveFlow.Components.Flow do
             id={"lf-node-#{node.id}"}
             node={node}
             node_types={@node_types}
+            node_renderer={@node_renderer}
           />
         </div>
       </div>

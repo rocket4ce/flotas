@@ -3,7 +3,13 @@ defmodule LiveFlow.Components.NodeWrapper do
   Node wrapper LiveComponent for LiveFlow.
 
   Wraps node content and handles positioning, selection state,
-  and handle rendering.
+  and handle rendering. Supports three ways to customize node content:
+
+  1. **Function component** in `node_types` — simplest, receives `@node` assign
+  2. **LiveComponent module** in `node_types` — for stateful custom nodes
+  3. **`node_renderer` fallback** — global function for all unmatched types
+
+  Priority: type-specific (node_types) > node_renderer > default label.
   """
 
   use Phoenix.LiveComponent
@@ -22,6 +28,7 @@ defmodule LiveFlow.Components.NodeWrapper do
       socket
       |> assign(assigns)
       |> assign_new(:node_types, fn -> %{} end)
+      |> assign_new(:node_renderer, fn -> nil end)
 
     {:ok, socket}
   end
@@ -29,12 +36,22 @@ defmodule LiveFlow.Components.NodeWrapper do
   @impl true
   def render(assigns) do
     node = assigns.node
-    node_module = Map.get(assigns.node_types, node.type)
+    type_renderer = Map.get(assigns.node_types, node.type)
+    fallback_renderer = assigns.node_renderer
+
+    renderer_type =
+      cond do
+        is_function(type_renderer, 1) -> :function
+        is_atom(type_renderer) and type_renderer != nil -> :component
+        is_function(fallback_renderer, 1) -> :fallback
+        true -> :default
+      end
 
     assigns =
       assigns
-      |> assign(:has_custom_renderer, node_module != nil)
-      |> assign(:node_module, node_module)
+      |> assign(:renderer_type, renderer_type)
+      |> assign(:type_renderer, type_renderer)
+      |> assign(:fallback_renderer, fallback_renderer)
       |> assign(:style, node_style(node))
 
     ~H"""
@@ -94,10 +111,15 @@ defmodule LiveFlow.Components.NodeWrapper do
 
       <%!-- Node content --%>
       <div class="lf-node-content">
-        <%= if @has_custom_renderer do %>
-          <.live_component module={@node_module} id={"#{@id}-content"} node={@node} />
-        <% else %>
-          <.default_node node={@node} />
+        <%= case @renderer_type do %>
+          <% :function -> %>
+            {render_function_node(@type_renderer, @node)}
+          <% :component -> %>
+            <.live_component module={@type_renderer} id={"#{@id}-content"} node={@node} />
+          <% :fallback -> %>
+            {render_function_node(@fallback_renderer, @node)}
+          <% :default -> %>
+            <.default_node node={@node} />
         <% end %>
       </div>
     </div>
@@ -127,6 +149,10 @@ defmodule LiveFlow.Components.NodeWrapper do
     # Forward to parent
     send(self(), {:lf_node_click, node_id})
     {:noreply, socket}
+  end
+
+  defp render_function_node(renderer, node) do
+    renderer.(%{node: node, __changed__: %{}})
   end
 
   defp node_style(%Node{position: pos, z_index: z, style: custom_style, dragging: dragging}) do
