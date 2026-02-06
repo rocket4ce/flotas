@@ -10,7 +10,7 @@ defmodule FlotasWeb.FlowCustomNodesLive do
 
   use FlotasWeb, :live_view
 
-  alias LiveFlow.{State, Node, Edge, Handle, History}
+  alias LiveFlow.{State, Node, Edge, Handle, History, Clipboard}
   alias LiveFlow.Validation
 
   @impl true
@@ -22,6 +22,7 @@ defmodule FlotasWeb.FlowCustomNodesLive do
        page_title: "Custom Node Types",
        flow: flow,
        history: History.new(),
+       clipboard: Clipboard.new(),
        node_types: %{
          card: &card_node/1,
          metric: &metric_node/1,
@@ -105,10 +106,11 @@ defmodule FlotasWeb.FlowCustomNodesLive do
             <span class="font-medium">Edges:</span> {map_size(@flow.edges)} |
             <span class="font-medium">Types:</span> card, metric, status, header, default |
             <span class="font-medium">Undo:</span> {History.undo_count(@history)} |
-            <span class="font-medium">Redo:</span> {History.redo_count(@history)}
+            <span class="font-medium">Redo:</span> {History.redo_count(@history)} |
+            <span class="font-medium">Clipboard:</span> {Clipboard.node_count(@clipboard)}
           </div>
           <div class="text-xs text-base-content/60 mt-1">
-            card/metric/status/header = function components | default = built-in | Ctrl+Z undo | Ctrl+Shift+Z redo
+            Ctrl+C copy | Ctrl+V paste | Ctrl+X cut | Ctrl+D duplicate | Ctrl+Z undo | Ctrl+Shift+Z redo
           </div>
         </div>
       </div>
@@ -310,7 +312,7 @@ defmodule FlotasWeb.FlowCustomNodesLive do
 
   @impl true
   def handle_event("reset_flow", _params, socket) do
-    {:noreply, assign(socket, flow: create_demo_flow(), history: History.new())}
+    {:noreply, assign(socket, flow: create_demo_flow(), history: History.new(), clipboard: Clipboard.new())}
   end
 
   @impl true
@@ -406,6 +408,45 @@ defmodule FlotasWeb.FlowCustomNodesLive do
       end)
 
     {:noreply, assign(socket, flow: flow, history: history)}
+  end
+
+  @impl true
+  def handle_event("lf:copy", _params, socket) do
+    clipboard = Clipboard.copy(socket.assigns.clipboard, socket.assigns.flow)
+    {:noreply, assign(socket, clipboard: clipboard)}
+  end
+
+  @impl true
+  def handle_event("lf:cut", _params, socket) do
+    history = History.push(socket.assigns.history, socket.assigns.flow)
+    {clipboard, flow} = Clipboard.cut(socket.assigns.clipboard, socket.assigns.flow)
+    {:noreply, assign(socket, flow: flow, clipboard: clipboard, history: history)}
+  end
+
+  @impl true
+  def handle_event("lf:paste", _params, socket) do
+    case Clipboard.paste(socket.assigns.clipboard, socket.assigns.flow) do
+      {:ok, flow, clipboard} ->
+        history = History.push(socket.assigns.history, socket.assigns.flow)
+        {:noreply, assign(socket, flow: flow, clipboard: clipboard, history: history)}
+
+      :empty ->
+        {:noreply, socket}
+    end
+  end
+
+  @impl true
+  def handle_event("lf:duplicate", _params, socket) do
+    clipboard = Clipboard.copy(socket.assigns.clipboard, socket.assigns.flow)
+
+    case Clipboard.paste(clipboard, socket.assigns.flow) do
+      {:ok, flow, clipboard} ->
+        history = History.push(socket.assigns.history, socket.assigns.flow)
+        {:noreply, assign(socket, flow: flow, clipboard: clipboard, history: history)}
+
+      :empty ->
+        {:noreply, socket}
+    end
   end
 
   @impl true

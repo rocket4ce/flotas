@@ -9,7 +9,7 @@ defmodule FlotasWeb.FlowRealtimeLive do
 
   use FlotasWeb, :live_view
 
-  alias LiveFlow.{State, History, Validation}
+  alias LiveFlow.{State, History, Clipboard, Validation}
   alias LiveFlow.Collaboration
   alias LiveFlow.Collaboration.User
   alias Flotas.FlowRealtimeStore
@@ -22,7 +22,7 @@ defmodule FlotasWeb.FlowRealtimeLive do
 
     socket =
       socket
-      |> assign(page_title: "Realtime Flow", flow: flow, history: History.new(), node_types: %{})
+      |> assign(page_title: "Realtime Flow", flow: flow, history: History.new(), clipboard: Clipboard.new(), node_types: %{})
       |> Collaboration.join("flow:realtime", user,
         pubsub: Flotas.PubSub,
         presence: FlotasWeb.Presence
@@ -88,10 +88,11 @@ defmodule FlotasWeb.FlowRealtimeLive do
             <span class="font-medium">Edges:</span> {map_size(@flow.edges)} |
             <span class="font-medium">Selected:</span> {MapSet.size(@flow.selected_nodes)} |
             <span class="font-medium">Undo:</span> {History.undo_count(@history)} |
-            <span class="font-medium">Redo:</span> {History.redo_count(@history)}
+            <span class="font-medium">Redo:</span> {History.redo_count(@history)} |
+            <span class="font-medium">Clipboard:</span> {Clipboard.node_count(@clipboard)}
           </div>
           <div class="text-xs text-base-content/60 mt-1">
-            Drag nodes to move | Scroll to zoom | Changes sync in real-time | Ctrl+Z undo (local only)
+            Ctrl+C copy | Ctrl+V paste | Ctrl+X cut | Ctrl+D duplicate | Undo/redo local only
           </div>
         </div>
       </div>
@@ -107,7 +108,7 @@ defmodule FlotasWeb.FlowRealtimeLive do
 
     socket = Collaboration.broadcast_change(socket, {:flow_reset, flow})
 
-    {:noreply, assign(socket, flow: flow, history: History.new())}
+    {:noreply, assign(socket, flow: flow, history: History.new(), clipboard: Clipboard.new())}
   end
 
   @impl true
@@ -226,6 +227,55 @@ defmodule FlotasWeb.FlowRealtimeLive do
   def handle_event("lf:viewport_change", params, socket) do
     flow = State.update_viewport(socket.assigns.flow, params)
     {:noreply, assign(socket, flow: flow)}
+  end
+
+  @impl true
+  def handle_event("lf:copy", _params, socket) do
+    clipboard = Clipboard.copy(socket.assigns.clipboard, socket.assigns.flow)
+    {:noreply, assign(socket, clipboard: clipboard)}
+  end
+
+  @impl true
+  def handle_event("lf:cut", _params, socket) do
+    history = History.push(socket.assigns.history, socket.assigns.flow)
+    {clipboard, flow} = Clipboard.cut(socket.assigns.clipboard, socket.assigns.flow)
+
+    # Broadcast the deletion
+    node_ids = MapSet.to_list(socket.assigns.flow.selected_nodes)
+    edge_ids = MapSet.to_list(socket.assigns.flow.selected_edges)
+
+    if node_ids != [] or edge_ids != [] do
+      FlowRealtimeStore.apply_change({:delete_selected, node_ids, edge_ids})
+      Collaboration.broadcast_change(socket, {:delete_selected, node_ids, edge_ids})
+    end
+
+    {:noreply, assign(socket, flow: flow, clipboard: clipboard, history: history)}
+  end
+
+  @impl true
+  def handle_event("lf:paste", _params, socket) do
+    case Clipboard.paste(socket.assigns.clipboard, socket.assigns.flow) do
+      {:ok, flow, clipboard} ->
+        history = History.push(socket.assigns.history, socket.assigns.flow)
+        {:noreply, assign(socket, flow: flow, clipboard: clipboard, history: history)}
+
+      :empty ->
+        {:noreply, socket}
+    end
+  end
+
+  @impl true
+  def handle_event("lf:duplicate", _params, socket) do
+    clipboard = Clipboard.copy(socket.assigns.clipboard, socket.assigns.flow)
+
+    case Clipboard.paste(clipboard, socket.assigns.flow) do
+      {:ok, flow, clipboard} ->
+        history = History.push(socket.assigns.history, socket.assigns.flow)
+        {:noreply, assign(socket, flow: flow, clipboard: clipboard, history: history)}
+
+      :empty ->
+        {:noreply, socket}
+    end
   end
 
   @impl true

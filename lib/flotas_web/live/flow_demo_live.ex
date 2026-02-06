@@ -5,7 +5,7 @@ defmodule FlotasWeb.FlowDemoLive do
 
   use FlotasWeb, :live_view
 
-  alias LiveFlow.{State, Node, Edge, Handle, History}
+  alias LiveFlow.{State, Node, Edge, Handle, History, Clipboard, Serializer}
   alias LiveFlow.Validation
 
   @impl true
@@ -18,6 +18,7 @@ defmodule FlotasWeb.FlowDemoLive do
        page_title: "LiveFlow Demo",
        flow: flow,
        history: History.new(),
+       clipboard: Clipboard.new(),
        node_types: %{},
        lf_theme: nil
      )}
@@ -42,6 +43,23 @@ defmodule FlotasWeb.FlowDemoLive do
             <button class="btn btn-sm" phx-click="fit_view">
               Fit View
             </button>
+            <div class="divider divider-horizontal mx-1"></div>
+            <button class="btn btn-sm btn-outline" phx-click="export_json" id="export-btn">
+              Export JSON
+            </button>
+            <button
+              class="btn btn-sm btn-outline"
+              onclick="document.getElementById('import-file-input').click()"
+            >
+              Import JSON
+            </button>
+            <input
+              type="file"
+              id="import-file-input"
+              accept=".json"
+              class="hidden"
+              phx-hook="FileImport"
+            />
             <div class="divider divider-horizontal mx-1"></div>
             <form phx-change="change_theme" class="flex items-center gap-2">
               <label class="text-sm font-medium">Theme:</label>
@@ -84,10 +102,11 @@ defmodule FlotasWeb.FlowDemoLive do
             <span class="font-medium">Edges:</span> {map_size(@flow.edges)} |
             <span class="font-medium">Selected:</span> {MapSet.size(@flow.selected_nodes)} |
             <span class="font-medium">Undo:</span> {History.undo_count(@history)} |
-            <span class="font-medium">Redo:</span> {History.redo_count(@history)}
+            <span class="font-medium">Redo:</span> {History.redo_count(@history)} |
+            <span class="font-medium">Clipboard:</span> {Clipboard.node_count(@clipboard)}
           </div>
           <div class="text-xs text-base-content/60 mt-1">
-            Drag nodes to move | Scroll to zoom | Shift+drag for box selection | Delete to remove | Ctrl+Z undo | Ctrl+Shift+Z redo
+            Ctrl+C copy | Ctrl+V paste | Ctrl+X cut | Ctrl+D duplicate | Ctrl+Z undo | Ctrl+Shift+Z redo
           </div>
         </div>
       </div>
@@ -124,7 +143,7 @@ defmodule FlotasWeb.FlowDemoLive do
   @impl true
   def handle_event("reset_flow", _params, socket) do
     flow = create_demo_flow()
-    {:noreply, assign(socket, flow: flow, history: History.new())}
+    {:noreply, assign(socket, flow: flow, history: History.new(), clipboard: Clipboard.new())}
   end
 
   @impl true
@@ -137,8 +156,25 @@ defmodule FlotasWeb.FlowDemoLive do
   end
 
   @impl true
+  def handle_event("export_json", _params, socket) do
+    json = Serializer.to_json(socket.assigns.flow)
+    {:noreply, push_event(socket, "lf:download_file", %{content: json, filename: "flow.json", type: "application/json"})}
+  end
+
+  @impl true
+  def handle_event("import_json", %{"content" => content}, socket) do
+    case Serializer.from_json(content) do
+      {:ok, flow} ->
+        history = History.push(socket.assigns.history, socket.assigns.flow)
+        {:noreply, assign(socket, flow: flow, history: history)}
+
+      {:error, reason} ->
+        {:noreply, put_flash(socket, :error, "Import failed: #{reason}")}
+    end
+  end
+
+  @impl true
   def handle_event("fit_view", _params, socket) do
-    # This will be handled by the Flow component
     send_update(LiveFlow.Components.Flow, id: "demo-flow", fit_view: true)
     {:noreply, socket}
   end
@@ -245,6 +281,45 @@ defmodule FlotasWeb.FlowDemoLive do
       end)
 
     {:noreply, assign(socket, flow: flow, history: history)}
+  end
+
+  @impl true
+  def handle_event("lf:copy", _params, socket) do
+    clipboard = Clipboard.copy(socket.assigns.clipboard, socket.assigns.flow)
+    {:noreply, assign(socket, clipboard: clipboard)}
+  end
+
+  @impl true
+  def handle_event("lf:cut", _params, socket) do
+    history = History.push(socket.assigns.history, socket.assigns.flow)
+    {clipboard, flow} = Clipboard.cut(socket.assigns.clipboard, socket.assigns.flow)
+    {:noreply, assign(socket, flow: flow, clipboard: clipboard, history: history)}
+  end
+
+  @impl true
+  def handle_event("lf:paste", _params, socket) do
+    case Clipboard.paste(socket.assigns.clipboard, socket.assigns.flow) do
+      {:ok, flow, clipboard} ->
+        history = History.push(socket.assigns.history, socket.assigns.flow)
+        {:noreply, assign(socket, flow: flow, clipboard: clipboard, history: history)}
+
+      :empty ->
+        {:noreply, socket}
+    end
+  end
+
+  @impl true
+  def handle_event("lf:duplicate", _params, socket) do
+    clipboard = Clipboard.copy(socket.assigns.clipboard, socket.assigns.flow)
+
+    case Clipboard.paste(clipboard, socket.assigns.flow) do
+      {:ok, flow, clipboard} ->
+        history = History.push(socket.assigns.history, socket.assigns.flow)
+        {:noreply, assign(socket, flow: flow, clipboard: clipboard, history: history)}
+
+      :empty ->
+        {:noreply, socket}
+    end
   end
 
   @impl true

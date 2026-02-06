@@ -468,6 +468,36 @@ export const LiveFlowHook = {
       this.pushEvent('lf:redo', {});
     }
 
+    // Copy (Ctrl+C / Cmd+C)
+    if (ctrl && key === 'c') {
+      if (this.selectedNodes.size > 0 || this.selectedEdges.size > 0) {
+        event.preventDefault();
+        this.pushEvent('lf:copy', {});
+      }
+    }
+
+    // Cut (Ctrl+X / Cmd+X)
+    if (ctrl && key === 'x') {
+      if (this.selectedNodes.size > 0 || this.selectedEdges.size > 0) {
+        event.preventDefault();
+        this.pushEvent('lf:cut', {});
+      }
+    }
+
+    // Paste (Ctrl+V / Cmd+V)
+    if (ctrl && key === 'v') {
+      event.preventDefault();
+      this.pushEvent('lf:paste', {});
+    }
+
+    // Duplicate (Ctrl+D / Cmd+D)
+    if (ctrl && key === 'd') {
+      if (this.selectedNodes.size > 0 || this.selectedEdges.size > 0) {
+        event.preventDefault();
+        this.pushEvent('lf:duplicate', {});
+      }
+    }
+
     // Escape - clear selection
     if (key === 'Escape') {
       this.selection.clearSelection();

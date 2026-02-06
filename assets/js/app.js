@@ -27,13 +27,17 @@ import topbar from "../vendor/topbar"
 
 // LiveFlow - Interactive flow diagram library
 import { LiveFlowHook } from "./live_flow/index.js"
+import { FileImportHook, setupDownloadHandler } from "./live_flow/hooks/utility_hooks.js"
 
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,
   params: {_csrf_token: csrfToken},
-  hooks: {...colocatedHooks, LiveFlow: LiveFlowHook},
+  hooks: {...colocatedHooks, LiveFlow: LiveFlowHook, FileImport: FileImportHook},
 })
+
+// Setup global download handler for export features
+setupDownloadHandler(liveSocket)
 
 // Show progress bar on live navigation and form submits
 topbar.config({barColors: {0: "#29d"}, shadowColor: "rgba(0, 0, 0, .3)"})
