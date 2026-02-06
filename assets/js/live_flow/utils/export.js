@@ -276,6 +276,7 @@ export function exportSVG(container) {
       border: ${node.border};
       border-radius: ${node.borderRadius};
       box-shadow: ${node.boxShadow};
+      padding: ${node.contentPadding};
       color: ${node.color};
       overflow: hidden;
     `;
