@@ -268,6 +268,27 @@ export const LiveFlowHook = {
       return;
     }
 
+    // Edge delete button click
+    const deleteBtn = target.closest('.lf-edge-delete-btn');
+    if (deleteBtn) {
+      event.preventDefault();
+      event.stopPropagation();
+      const edgeId = deleteBtn.dataset.edgeId;
+      if (edgeId) {
+        this.pushEdgeChange([{ type: 'remove', id: edgeId }]);
+      }
+      return;
+    }
+
+    // Edge click
+    const edgeEl = target.closest('[data-edge-id]');
+    if (edgeEl && (target.classList.contains('lf-edge-interaction') || target.classList.contains('lf-edge'))) {
+      event.preventDefault();
+      const multi = event.shiftKey || event.ctrlKey || event.metaKey;
+      this.selection.selectEdge(edgeEl.dataset.edgeId, { multi, toggle: multi });
+      return;
+    }
+
     // Background click
     if (event.button === 0) {
       // Left click - start pan or selection

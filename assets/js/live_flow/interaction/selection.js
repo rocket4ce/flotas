@@ -149,6 +149,24 @@ export class SelectionManager {
   }
 
   /**
+   * Select a single edge
+   */
+  selectEdge(edgeId, options = {}) {
+    const { multi = false, toggle = false } = options;
+
+    if (toggle && this.hook.selectedEdges.has(edgeId)) {
+      this.hook.selectedEdges.delete(edgeId);
+    } else if (multi) {
+      this.hook.selectedEdges.add(edgeId);
+    } else {
+      this.hook.selectedNodes = new Set();
+      this.hook.selectedEdges = new Set([edgeId]);
+    }
+
+    this.pushSelectionChange();
+  }
+
+  /**
    * Clear all selection
    */
   clearSelection() {
