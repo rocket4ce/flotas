@@ -105,8 +105,7 @@
 /* This file is for your main application CSS */
 
 /* LiveFlow theme plugin. Define custom themes for the flow diagram library.
-   Built-in themes: light, dark, ocean, forest, sunset, synthwave, nord,
-   autumn, cyberpunk, pastel, dracula, coffee.
+   All 36 built-in themes (12 hand-crafted + 24 auto-generated from daisyUI palettes).
    Create your own by adding another @plugin block with custom --lf-* variables. */
 @plugin "../js/live_flow/liveflow-theme" { name: "light"; default: true; }
 @plugin "../js/live_flow/liveflow-theme" { name: "dark"; prefersdark: true; }
@@ -120,6 +119,30 @@
 @plugin "../js/live_flow/liveflow-theme" { name: "pastel"; }
 @plugin "../js/live_flow/liveflow-theme" { name: "dracula"; }
 @plugin "../js/live_flow/liveflow-theme" { name: "coffee"; }
+@plugin "../js/live_flow/liveflow-theme" { name: "acid"; }
+@plugin "../js/live_flow/liveflow-theme" { name: "black"; }
+@plugin "../js/live_flow/liveflow-theme" { name: "luxury"; }
+@plugin "../js/live_flow/liveflow-theme" { name: "retro"; }
+@plugin "../js/live_flow/liveflow-theme" { name: "lofi"; }
+@plugin "../js/live_flow/liveflow-theme" { name: "valentine"; }
+@plugin "../js/live_flow/liveflow-theme" { name: "lemonade"; }
+@plugin "../js/live_flow/liveflow-theme" { name: "garden"; }
+@plugin "../js/live_flow/liveflow-theme" { name: "aqua"; }
+@plugin "../js/live_flow/liveflow-theme" { name: "corporate"; }
+@plugin "../js/live_flow/liveflow-theme" { name: "bumblebee"; }
+@plugin "../js/live_flow/liveflow-theme" { name: "silk"; }
+@plugin "../js/live_flow/liveflow-theme" { name: "dim"; }
+@plugin "../js/live_flow/liveflow-theme" { name: "abyss"; }
+@plugin "../js/live_flow/liveflow-theme" { name: "night"; }
+@plugin "../js/live_flow/liveflow-theme" { name: "caramellatte"; }
+@plugin "../js/live_flow/liveflow-theme" { name: "emerald"; }
+@plugin "../js/live_flow/liveflow-theme" { name: "cupcake"; }
+@plugin "../js/live_flow/liveflow-theme" { name: "cmyk"; }
+@plugin "../js/live_flow/liveflow-theme" { name: "business"; }
+@plugin "../js/live_flow/liveflow-theme" { name: "winter"; }
+@plugin "../js/live_flow/liveflow-theme" { name: "halloween"; }
+@plugin "../js/live_flow/liveflow-theme" { name: "fantasy"; }
+@plugin "../js/live_flow/liveflow-theme" { name: "wireframe"; }
 
 /* LiveFlow - Interactive flow diagram library */
 @import "./live_flow.css";

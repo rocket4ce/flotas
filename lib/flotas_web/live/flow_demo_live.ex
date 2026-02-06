@@ -45,7 +45,7 @@ defmodule FlotasWeb.FlowDemoLive do
               <label class="text-sm font-medium">Theme:</label>
               <select class="select select-sm select-bordered w-40" name="theme">
                 <option value="" selected={@lf_theme == nil}>auto</option>
-                <option :for={t <- ~w(light dark ocean forest sunset synthwave nord autumn cyberpunk pastel dracula coffee)} value={t} selected={@lf_theme == t}>
+                <option :for={t <- ~w(light dark ocean forest sunset synthwave nord autumn cyberpunk pastel dracula coffee acid black luxury retro lofi valentine lemonade garden aqua corporate bumblebee silk dim abyss night caramellatte emerald cupcake cmyk business winter halloween fantasy wireframe)} value={t} selected={@lf_theme == t}>
                   {t}
                 </option>
               </select>
