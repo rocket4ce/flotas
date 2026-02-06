@@ -5,7 +5,7 @@ defmodule FlotasWeb.FlowDemoLive do
 
   use FlotasWeb, :live_view
 
-  alias LiveFlow.{State, Node, Edge, Handle}
+  alias LiveFlow.{State, Node, Edge, Handle, History}
   alias LiveFlow.Validation
 
   @impl true
@@ -17,6 +17,7 @@ defmodule FlotasWeb.FlowDemoLive do
      assign(socket,
        page_title: "LiveFlow Demo",
        flow: flow,
+       history: History.new(),
        node_types: %{},
        lf_theme: nil
      )}
@@ -81,10 +82,12 @@ defmodule FlotasWeb.FlowDemoLive do
           <div class="text-sm">
             <span class="font-medium">Nodes:</span> {map_size(@flow.nodes)} |
             <span class="font-medium">Edges:</span> {map_size(@flow.edges)} |
-            <span class="font-medium">Selected:</span> {MapSet.size(@flow.selected_nodes)}
+            <span class="font-medium">Selected:</span> {MapSet.size(@flow.selected_nodes)} |
+            <span class="font-medium">Undo:</span> {History.undo_count(@history)} |
+            <span class="font-medium">Redo:</span> {History.redo_count(@history)}
           </div>
           <div class="text-xs text-base-content/60 mt-1">
-            Drag nodes to move | Scroll to zoom | Shift+drag for box selection | Delete to remove
+            Drag nodes to move | Scroll to zoom | Shift+drag for box selection | Delete to remove | Ctrl+Z undo | Ctrl+Shift+Z redo
           </div>
         </div>
       </div>
@@ -112,15 +115,16 @@ defmodule FlotasWeb.FlowDemoLive do
         ]
       )
 
+    history = History.push(socket.assigns.history, socket.assigns.flow)
     flow = State.add_node(socket.assigns.flow, node)
 
-    {:noreply, assign(socket, flow: flow)}
+    {:noreply, assign(socket, flow: flow, history: history)}
   end
 
   @impl true
   def handle_event("reset_flow", _params, socket) do
     flow = create_demo_flow()
-    {:noreply, assign(socket, flow: flow)}
+    {:noreply, assign(socket, flow: flow, history: History.new())}
   end
 
   @impl true
@@ -165,13 +169,18 @@ defmodule FlotasWeb.FlowDemoLive do
 
   @impl true
   def handle_event("lf:node_change", %{"changes" => changes}, socket) do
-    # Apply node changes (position, dragging state, etc.)
+    # Push history on drag start (not every position change)
+    history =
+      Enum.reduce(changes, socket.assigns.history, fn change, acc ->
+        maybe_push_history_for_drag(acc, socket.assigns.flow, change)
+      end)
+
     flow =
       Enum.reduce(changes, socket.assigns.flow, fn change, acc ->
         apply_node_change(acc, change)
       end)
 
-    {:noreply, assign(socket, flow: flow)}
+    {:noreply, assign(socket, flow: flow, history: history)}
   end
 
   # Connection events - these are handled by the Flow component internally,
@@ -192,8 +201,9 @@ defmodule FlotasWeb.FlowDemoLive do
   def handle_event("lf:connect_end", params, socket) do
     case Validation.Connection.validate_and_create(socket.assigns.flow, params) do
       {:ok, edge} ->
+        history = History.push(socket.assigns.history, socket.assigns.flow)
         flow = State.add_edge(socket.assigns.flow, edge)
-        {:noreply, assign(socket, flow: flow)}
+        {:noreply, assign(socket, flow: flow, history: history)}
 
       {:error, _reason} ->
         {:noreply, socket}
@@ -214,19 +224,43 @@ defmodule FlotasWeb.FlowDemoLive do
 
   @impl true
   def handle_event("lf:delete_selected", _params, socket) do
+    history = History.push(socket.assigns.history, socket.assigns.flow)
     flow = State.delete_selected(socket.assigns.flow)
-    {:noreply, assign(socket, flow: flow)}
+    {:noreply, assign(socket, flow: flow, history: history)}
   end
 
   @impl true
   def handle_event("lf:edge_change", %{"changes" => changes}, socket) do
+    has_removes = Enum.any?(changes, &(&1["type"] == "remove"))
+
+    history =
+      if has_removes,
+        do: History.push(socket.assigns.history, socket.assigns.flow),
+        else: socket.assigns.history
+
     flow =
       Enum.reduce(changes, socket.assigns.flow, fn
         %{"type" => "remove", "id" => id}, acc -> State.remove_edge(acc, id)
         _change, acc -> acc
       end)
 
-    {:noreply, assign(socket, flow: flow)}
+    {:noreply, assign(socket, flow: flow, history: history)}
+  end
+
+  @impl true
+  def handle_event("lf:undo", _params, socket) do
+    case History.undo(socket.assigns.history, socket.assigns.flow) do
+      {:ok, flow, history} -> {:noreply, assign(socket, flow: flow, history: history)}
+      :empty -> {:noreply, socket}
+    end
+  end
+
+  @impl true
+  def handle_event("lf:redo", _params, socket) do
+    case History.redo(socket.assigns.history, socket.assigns.flow) do
+      {:ok, flow, history} -> {:noreply, assign(socket, flow: flow, history: history)}
+      :empty -> {:noreply, socket}
+    end
   end
 
   # Catch-all for any other lf: events (selection box, etc.)
@@ -297,6 +331,25 @@ defmodule FlotasWeb.FlowDemoLive do
   end
 
   defp apply_node_change(flow, _change), do: flow
+
+  # Push history when a drag starts (not on every position update)
+  defp maybe_push_history_for_drag(history, flow, %{"type" => "position", "id" => id} = change) do
+    dragging = Map.get(change, "dragging", false)
+
+    was_dragging =
+      case Map.get(flow.nodes, id) do
+        nil -> false
+        node -> node.dragging
+      end
+
+    if dragging and not was_dragging do
+      History.push(history, flow)
+    else
+      history
+    end
+  end
+
+  defp maybe_push_history_for_drag(history, _flow, _change), do: history
 
   defp create_demo_flow do
     nodes = [

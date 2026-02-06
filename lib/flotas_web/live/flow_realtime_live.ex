@@ -9,7 +9,7 @@ defmodule FlotasWeb.FlowRealtimeLive do
 
   use FlotasWeb, :live_view
 
-  alias LiveFlow.{State, Validation}
+  alias LiveFlow.{State, History, Validation}
   alias LiveFlow.Collaboration
   alias LiveFlow.Collaboration.User
   alias Flotas.FlowRealtimeStore
@@ -22,7 +22,7 @@ defmodule FlotasWeb.FlowRealtimeLive do
 
     socket =
       socket
-      |> assign(page_title: "Realtime Flow", flow: flow, node_types: %{})
+      |> assign(page_title: "Realtime Flow", flow: flow, history: History.new(), node_types: %{})
       |> Collaboration.join("flow:realtime", user,
         pubsub: Flotas.PubSub,
         presence: FlotasWeb.Presence
@@ -86,10 +86,12 @@ defmodule FlotasWeb.FlowRealtimeLive do
           <div class="text-sm">
             <span class="font-medium">Nodes:</span> {map_size(@flow.nodes)} |
             <span class="font-medium">Edges:</span> {map_size(@flow.edges)} |
-            <span class="font-medium">Selected:</span> {MapSet.size(@flow.selected_nodes)}
+            <span class="font-medium">Selected:</span> {MapSet.size(@flow.selected_nodes)} |
+            <span class="font-medium">Undo:</span> {History.undo_count(@history)} |
+            <span class="font-medium">Redo:</span> {History.redo_count(@history)}
           </div>
           <div class="text-xs text-base-content/60 mt-1">
-            Drag nodes to move | Scroll to zoom | Changes sync in real-time across all tabs
+            Drag nodes to move | Scroll to zoom | Changes sync in real-time | Ctrl+Z undo (local only)
           </div>
         </div>
       </div>
@@ -105,7 +107,7 @@ defmodule FlotasWeb.FlowRealtimeLive do
 
     socket = Collaboration.broadcast_change(socket, {:flow_reset, flow})
 
-    {:noreply, assign(socket, flow: flow)}
+    {:noreply, assign(socket, flow: flow, history: History.new())}
   end
 
   @impl true
@@ -116,6 +118,11 @@ defmodule FlotasWeb.FlowRealtimeLive do
 
   @impl true
   def handle_event("lf:node_change", %{"changes" => changes}, socket) do
+    history =
+      Enum.reduce(changes, socket.assigns.history, fn change, acc ->
+        maybe_push_history_for_drag(acc, socket.assigns.flow, change)
+      end)
+
     flow =
       Enum.reduce(changes, socket.assigns.flow, fn change, acc ->
         apply_and_store_node_change(acc, change)
@@ -132,11 +139,18 @@ defmodule FlotasWeb.FlowRealtimeLive do
         socket
       end
 
-    {:noreply, assign(socket, flow: flow)}
+    {:noreply, assign(socket, flow: flow, history: history)}
   end
 
   @impl true
   def handle_event("lf:edge_change", %{"changes" => changes}, socket) do
+    has_removes = Enum.any?(changes, &(&1["type"] == "remove"))
+
+    history =
+      if has_removes,
+        do: History.push(socket.assigns.history, socket.assigns.flow),
+        else: socket.assigns.history
+
     flow =
       Enum.reduce(changes, socket.assigns.flow, fn
         %{"type" => "remove", "id" => id}, acc ->
@@ -148,17 +162,18 @@ defmodule FlotasWeb.FlowRealtimeLive do
           acc
       end)
 
-    {:noreply, assign(socket, flow: flow)}
+    {:noreply, assign(socket, flow: flow, history: history)}
   end
 
   @impl true
   def handle_event("lf:connect_end", params, socket) do
     case Validation.Connection.validate_and_create(socket.assigns.flow, params) do
       {:ok, edge} ->
+        history = History.push(socket.assigns.history, socket.assigns.flow)
         FlowRealtimeStore.apply_change({:edge_add, edge})
         socket = Collaboration.broadcast_change(socket, {:edge_add, edge})
         flow = State.add_edge(socket.assigns.flow, edge)
-        {:noreply, assign(socket, flow: flow)}
+        {:noreply, assign(socket, flow: flow, history: history)}
 
       {:error, _reason} ->
         {:noreply, socket}
@@ -188,6 +203,7 @@ defmodule FlotasWeb.FlowRealtimeLive do
 
   @impl true
   def handle_event("lf:delete_selected", _params, socket) do
+    history = History.push(socket.assigns.history, socket.assigns.flow)
     node_ids = MapSet.to_list(socket.assigns.flow.selected_nodes)
     edge_ids = MapSet.to_list(socket.assigns.flow.selected_edges)
 
@@ -197,7 +213,7 @@ defmodule FlotasWeb.FlowRealtimeLive do
     end
 
     flow = State.delete_selected(socket.assigns.flow)
-    {:noreply, assign(socket, flow: flow)}
+    {:noreply, assign(socket, flow: flow, history: history)}
   end
 
   @impl true
@@ -210,6 +226,22 @@ defmodule FlotasWeb.FlowRealtimeLive do
   def handle_event("lf:viewport_change", params, socket) do
     flow = State.update_viewport(socket.assigns.flow, params)
     {:noreply, assign(socket, flow: flow)}
+  end
+
+  @impl true
+  def handle_event("lf:undo", _params, socket) do
+    case History.undo(socket.assigns.history, socket.assigns.flow) do
+      {:ok, flow, history} -> {:noreply, assign(socket, flow: flow, history: history)}
+      :empty -> {:noreply, socket}
+    end
+  end
+
+  @impl true
+  def handle_event("lf:redo", _params, socket) do
+    case History.redo(socket.assigns.history, socket.assigns.flow) do
+      {:ok, flow, history} -> {:noreply, assign(socket, flow: flow, history: history)}
+      :empty -> {:noreply, socket}
+    end
   end
 
   # Catch-all for other lf: events
@@ -281,4 +313,22 @@ defmodule FlotasWeb.FlowRealtimeLive do
   end
 
   defp apply_and_store_node_change(flow, _change), do: flow
+
+  defp maybe_push_history_for_drag(history, flow, %{"type" => "position", "id" => id} = change) do
+    dragging = Map.get(change, "dragging", false)
+
+    was_dragging =
+      case Map.get(flow.nodes, id) do
+        nil -> false
+        node -> node.dragging
+      end
+
+    if dragging and not was_dragging do
+      History.push(history, flow)
+    else
+      history
+    end
+  end
+
+  defp maybe_push_history_for_drag(history, _flow, _change), do: history
 end

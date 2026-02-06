@@ -456,6 +456,18 @@ export const LiveFlowHook = {
       this.selection.selectAll();
     }
 
+    // Undo (Ctrl+Z / Cmd+Z)
+    if (ctrl && key === 'z' && !event.shiftKey) {
+      event.preventDefault();
+      this.pushEvent('lf:undo', {});
+    }
+
+    // Redo (Ctrl+Shift+Z / Cmd+Shift+Z or Ctrl+Y / Cmd+Y)
+    if ((ctrl && key === 'z' && event.shiftKey) || (ctrl && key === 'y')) {
+      event.preventDefault();
+      this.pushEvent('lf:redo', {});
+    }
+
     // Escape - clear selection
     if (key === 'Escape') {
       this.selection.clearSelection();
