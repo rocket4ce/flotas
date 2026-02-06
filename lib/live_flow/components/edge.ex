@@ -178,11 +178,7 @@ defmodule LiveFlow.Components.Edge do
   defp opposite_position(:top), do: :bottom
   defp opposite_position(:bottom), do: :top
 
-  defp marker_id(nil), do: nil
-  defp marker_id(%{type: :none}), do: nil
-  defp marker_id(%{type: :arrow}), do: "url(#lf-arrow)"
-  defp marker_id(%{type: :arrow_closed}), do: "url(#lf-arrow-closed)"
-  defp marker_id(_), do: "url(#lf-arrow)"
+  defp marker_id(marker), do: LiveFlow.Components.Marker.marker_url(marker)
 
   defp edge_style(%Edge{style: style}) when map_size(style) == 0, do: nil
 

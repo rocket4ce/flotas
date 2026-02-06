@@ -1,5 +1,46 @@
 This is a web application written using the Phoenix web framework.
 
+## Skills Disponibles
+
+Este proyecto tiene skills especializadas para ayudar en tareas especificas. **Usa estas skills cuando trabajes en areas relacionadas.**
+
+### Como Usar Skills
+
+Invoca una skill con `/skill-name` cuando necesites conocimiento especializado:
+
+| Skill | Comando | Usar Cuando |
+|-------|---------|-------------|
+| **LiveFlow Debug** | `/liveflow-debug` | Hay errores de eventos, conexiones o rendering en el flow |
+| **LiveFlow Patterns** | `/liveflow-patterns` | Implementas nuevas funcionalidades o disenias arquitectura del flow |
+| **XYFlow Pan/Zoom** | `/xyflow-panzoom` | Implementas navegacion del viewport, zoom, o transformaciones de coordenadas |
+| **XYFlow Drag** | `/xyflow-drag` | Implementas arrastre de nodos, seleccion multiple, snap-to-grid |
+| **XYFlow Edges** | `/xyflow-edges` | Implementas conectores entre nodos, paths SVG (bezier/step/smoothstep) |
+| **XYFlow Connections** | `/xyflow-connections` | Implementas handles, validacion de conexiones, crear nuevas edges |
+| **Skill Authoring** | `/skill-authoring` | Necesitas crear o corregir una skill |
+
+### Cuando Invocar Skills Automaticamente
+
+1. **Error en LiveFlow** → Usa `/liveflow-debug`
+2. **Nuevo feature de flow** → Usa `/liveflow-patterns` + skill especifica (drag/edges/etc)
+3. **Calculos de paths SVG** → Usa `/xyflow-edges`
+4. **Sistema de conexiones** → Usa `/xyflow-connections`
+5. **Crear nueva skill** → Usa `/skill-authoring`
+
+### Archivos de Skills
+
+```
+.claude/skills/
+├── liveflow-debug/SKILL.md
+├── liveflow-patterns/SKILL.md
+├── skill-authoring/SKILL.md
+├── xyflow-connections/SKILL.md
+├── xyflow-drag/SKILL.md
+├── xyflow-edges/SKILL.md
+└── xyflow-panzoom/SKILL.md
+```
+
+---
+
 ## Project guidelines
 
 - Use `mix precommit` alias when you are done with all changes and fix any pending issues

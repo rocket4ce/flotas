@@ -42,7 +42,15 @@ defmodule LiveFlow.Types do
   @type background_pattern :: :dots | :lines | :cross | nil
 
   @typedoc "Marker type for edge endpoints"
-  @type marker_type :: :arrow | :arrow_closed | :none | atom()
+  @type marker_type ::
+          :arrow
+          | :arrow_closed
+          | :circle
+          | :circle_filled
+          | :diamond
+          | :diamond_filled
+          | :none
+          | atom()
 
   @typedoc "Edge marker configuration"
   @type edge_marker :: %{

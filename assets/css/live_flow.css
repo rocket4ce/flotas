@@ -126,6 +126,7 @@
 }
 
 .lf-edge[data-animated="true"] {
+  stroke: var(--lf-edge-stroke-animated);
   stroke-dasharray: 5;
   animation: lf-edge-dash 0.5s linear infinite;
 }

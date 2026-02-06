@@ -303,11 +303,29 @@ defmodule FlotasWeb.FlowDemoLive do
     ]
 
     edges = [
-      Edge.new("e1", "start", "process-1"),
-      Edge.new("e2", "start", "process-2"),
-      Edge.new("e3", "process-1", "merge", target_handle: "in-1"),
-      Edge.new("e4", "process-2", "merge", target_handle: "in-2", type: :smoothstep),
-      Edge.new("e5", "merge", "end", animated: true)
+      Edge.new("e1", "start", "process-1",
+        style: %{"stroke" => "#ff0072", "stroke-dasharray" => "5 5"},
+        marker_end: %{type: :arrow_closed, color: "#ff0072"},
+        label: "dashed"
+      ),
+      Edge.new("e2", "start", "process-2",
+        style: %{"stroke" => "#10b981", "stroke-width" => "3"},
+        marker_end: %{type: :circle_filled, color: "#10b981"}
+      ),
+      Edge.new("e3", "process-1", "merge",
+        target_handle: "in-1",
+        style: %{"stroke" => "#f97316", "stroke-dasharray" => "8 4"},
+        marker_end: %{type: :arrow, color: "#f97316"},
+        type: :smoothstep,
+        label: "smoothstep"
+      ),
+      Edge.new("e4", "process-2", "merge",
+        target_handle: "in-2",
+        style: %{"stroke" => "#8b5cf6", "stroke-width" => "3"},
+        marker_end: %{type: :diamond_filled, color: "#8b5cf6"},
+        marker_start: %{type: :circle, color: "#8b5cf6"}
+      ),
+      Edge.new("e5", "merge", "end", animated: true, label: "animated")
     ]
 
     State.new(nodes: nodes, edges: edges)

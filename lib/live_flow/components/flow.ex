@@ -43,7 +43,7 @@ defmodule LiveFlow.Components.Flow do
   use Phoenix.LiveComponent
 
   alias LiveFlow.{State, Viewport}
-  alias LiveFlow.Components.{NodeWrapper, Edge}
+  alias LiveFlow.Components.{NodeWrapper, Edge, Marker}
   alias LiveFlow.Changes.{NodeChange, EdgeChange}
 
   @default_opts %{
@@ -101,10 +101,14 @@ defmodule LiveFlow.Components.Flow do
     # Sort edges (selected edges on top)
     sorted_edges = sort_edges(flow.edges, flow.selected_edges)
 
+    # Collect unique marker definitions from all edges
+    markers = Marker.collect_markers(Map.values(flow.edges))
+
     assigns =
       assigns
       |> assign(:sorted_nodes, sorted_nodes)
       |> assign(:sorted_edges, sorted_edges)
+      |> assign(:markers, markers)
       |> assign(:viewport_style, Viewport.transform_style(flow.viewport))
       |> assign(:snap_grid_x, elem(opts.snap_grid, 0))
       |> assign(:snap_grid_y, elem(opts.snap_grid, 1))
@@ -134,21 +138,7 @@ defmodule LiveFlow.Components.Flow do
       <div class="lf-viewport" style={"transform: #{@viewport_style}"}>
         <%!-- SVG edge layer --%>
         <svg class="lf-edges" data-edge-layer>
-          <defs>
-            <marker id="lf-arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
-              <path d="M2,2 L2,10 L10,6 z" fill="currentColor" />
-            </marker>
-            <marker
-              id="lf-arrow-closed"
-              markerWidth="12"
-              markerHeight="12"
-              refX="10"
-              refY="6"
-              orient="auto"
-            >
-              <path d="M2,2 L2,10 L10,6 z" fill="currentColor" stroke="currentColor" stroke-width="1" />
-            </marker>
-          </defs>
+          <Marker.marker_defs markers={@markers} />
 
           <%!-- Render edges --%>
           <Edge.edge
