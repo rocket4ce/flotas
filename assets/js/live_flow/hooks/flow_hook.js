@@ -1,0 +1,342 @@
+/**
+ * LiveFlow - Main Phoenix LiveView Hook
+ *
+ * This hook handles all client-side interactions for the flow diagram,
+ * including pan/zoom, node dragging, connection creation, and selection.
+ */
+
+import { CoordinateUtils } from '../utils/coordinates.js';
+import { PanZoomManager } from '../interaction/pan_zoom.js';
+import { NodeDragManager } from '../interaction/node_drag.js';
+import { ConnectionManager } from '../interaction/connection.js';
+import { SelectionManager } from '../interaction/selection.js';
+
+export const LiveFlowHook = {
+  mounted() {
+    // Parse configuration from data attributes
+    this.config = {
+      minZoom: parseFloat(this.el.dataset.minZoom) || 0.1,
+      maxZoom: parseFloat(this.el.dataset.maxZoom) || 4.0,
+      panOnDrag: this.el.dataset.panOnDrag !== 'false',
+      zoomOnScroll: this.el.dataset.zoomOnScroll !== 'false',
+      snapToGrid: this.el.dataset.snapToGrid === 'true',
+      snapGridX: parseFloat(this.el.dataset.snapGridX) || 15,
+      snapGridY: parseFloat(this.el.dataset.snapGridY) || 15,
+      nodesDraggable: this.el.dataset.nodesDraggable !== 'false',
+      nodesConnectable: this.el.dataset.nodesConnectable !== 'false',
+      elementsSelectable: this.el.dataset.elementsSelectable !== 'false',
+      fitViewOnInit: this.el.dataset.fitViewOnInit === 'true'
+    };
+
+    // State
+    this.viewport = { x: 0, y: 0, zoom: 1 };
+    this.selectedNodes = new Set();
+    this.selectedEdges = new Set();
+    this.interactionMode = null; // 'pan' | 'drag' | 'connect' | 'select'
+
+    // DOM references
+    this.container = this.el;
+    this.viewportEl = this.el.querySelector('.lf-viewport');
+    this.nodeLayer = this.el.querySelector('[data-node-layer]');
+    this.edgeLayer = this.el.querySelector('[data-edge-layer]');
+
+    // Initialize managers
+    this.coords = new CoordinateUtils(this);
+    this.panZoom = new PanZoomManager(this);
+    this.nodeDrag = new NodeDragManager(this);
+    this.connection = new ConnectionManager(this);
+    this.selection = new SelectionManager(this);
+
+    // Initialize
+    this.measureContainer();
+    this.setupEventListeners();
+    this.setupResizeObserver();
+
+    // Fit view on init if configured
+    if (this.config.fitViewOnInit) {
+      requestAnimationFrame(() => this.panZoom.fitView());
+    }
+  },
+
+  destroyed() {
+    this.panZoom.destroy();
+    this.nodeDrag.destroy();
+    this.connection.destroy();
+    this.selection.destroy();
+    this.resizeObserver?.disconnect();
+    this.removeEventListeners();
+  },
+
+  updated() {
+    // Re-measure container on updates
+    this.measureContainer();
+  },
+
+  // ===== Event Listeners Setup =====
+
+  setupEventListeners() {
+    // Bind event handlers
+    this.onWheel = this.onWheel.bind(this);
+    this.onMouseDown = this.onMouseDown.bind(this);
+    this.onMouseMove = this.onMouseMove.bind(this);
+    this.onMouseUp = this.onMouseUp.bind(this);
+    this.onKeyDown = this.onKeyDown.bind(this);
+    this.onKeyUp = this.onKeyUp.bind(this);
+
+    // Container events
+    this.container.addEventListener('wheel', this.onWheel, { passive: false });
+    this.container.addEventListener('mousedown', this.onMouseDown);
+    this.container.addEventListener('mousemove', this.onMouseMove);
+    this.container.addEventListener('mouseup', this.onMouseUp);
+    this.container.addEventListener('mouseleave', this.onMouseUp);
+
+    // Touch support
+    this.container.addEventListener('touchstart', this.onTouchStart.bind(this), { passive: false });
+    this.container.addEventListener('touchmove', this.onTouchMove.bind(this), { passive: false });
+    this.container.addEventListener('touchend', this.onTouchEnd.bind(this));
+
+    // Keyboard
+    document.addEventListener('keydown', this.onKeyDown);
+    document.addEventListener('keyup', this.onKeyUp);
+  },
+
+  removeEventListeners() {
+    this.container.removeEventListener('wheel', this.onWheel);
+    this.container.removeEventListener('mousedown', this.onMouseDown);
+    this.container.removeEventListener('mousemove', this.onMouseMove);
+    this.container.removeEventListener('mouseup', this.onMouseUp);
+    this.container.removeEventListener('mouseleave', this.onMouseUp);
+    document.removeEventListener('keydown', this.onKeyDown);
+    document.removeEventListener('keyup', this.onKeyUp);
+  },
+
+  setupResizeObserver() {
+    this.resizeObserver = new ResizeObserver(() => {
+      this.measureContainer();
+    });
+    this.resizeObserver.observe(this.container);
+  },
+
+  // ===== Measurement =====
+
+  measureContainer() {
+    const rect = this.container.getBoundingClientRect();
+    this.containerRect = {
+      width: rect.width,
+      height: rect.height,
+      left: rect.left,
+      top: rect.top
+    };
+  },
+
+  // ===== Event Handlers =====
+
+  onWheel(event) {
+    event.preventDefault();
+    const rect = this.container.getBoundingClientRect();
+    const centerX = event.clientX - rect.left;
+    const centerY = event.clientY - rect.top;
+    this.panZoom.zoom(event.deltaY, centerX, centerY);
+  },
+
+  onMouseDown(event) {
+    // Check what was clicked
+    const target = event.target;
+    const nodeEl = target.closest('[data-node-id]');
+    const handleEl = target.closest('[data-handle-id]');
+
+    // Handle click
+    if (handleEl && nodeEl) {
+      // Start connection from handle
+      event.preventDefault();
+      this.interactionMode = 'connect';
+      this.connection.startConnection(
+        nodeEl.dataset.nodeId,
+        handleEl.dataset.handleId,
+        handleEl.dataset.handleType,
+        handleEl.dataset.handlePosition,
+        event
+      );
+      return;
+    }
+
+    // Node click
+    if (nodeEl) {
+      event.preventDefault();
+
+      // Select node
+      const multi = event.shiftKey || event.ctrlKey || event.metaKey;
+      this.selection.selectNode(nodeEl.dataset.nodeId, { multi, toggle: multi });
+
+      // Start drag
+      if (this.nodeDrag.startDrag(nodeEl.dataset.nodeId, event)) {
+        this.interactionMode = 'drag';
+      }
+      return;
+    }
+
+    // Background click
+    if (event.button === 0) {
+      // Left click - start pan or selection
+      if (event.shiftKey) {
+        // Shift + click = box selection
+        this.interactionMode = 'select';
+        this.selection.startSelection(event);
+      } else {
+        // Regular click - clear selection and start pan
+        this.selection.clearSelection();
+        this.interactionMode = 'pan';
+        this.panZoom.startPan(event);
+      }
+    }
+  },
+
+  onMouseMove(event) {
+    switch (this.interactionMode) {
+      case 'pan':
+        this.panZoom.movePan(event);
+        break;
+      case 'drag':
+        this.nodeDrag.moveDrag(event);
+        break;
+      case 'connect':
+        this.connection.moveConnection(event);
+        break;
+      case 'select':
+        this.selection.moveSelection(event);
+        break;
+    }
+  },
+
+  onMouseUp(event) {
+    switch (this.interactionMode) {
+      case 'pan':
+        this.panZoom.endPan();
+        break;
+      case 'drag':
+        this.nodeDrag.endDrag();
+        break;
+      case 'connect':
+        this.connection.endConnection(event);
+        break;
+      case 'select':
+        this.selection.endSelection();
+        break;
+    }
+    this.interactionMode = null;
+  },
+
+  onTouchStart(event) {
+    if (event.touches.length === 1) {
+      event.preventDefault();
+      this.onMouseDown(this.touchToMouse(event));
+    }
+  },
+
+  onTouchMove(event) {
+    if (event.touches.length === 1) {
+      event.preventDefault();
+      this.onMouseMove(this.touchToMouse(event));
+    }
+  },
+
+  onTouchEnd(event) {
+    this.onMouseUp(event);
+  },
+
+  touchToMouse(event) {
+    const touch = event.touches[0] || event.changedTouches[0];
+    return {
+      clientX: touch.clientX,
+      clientY: touch.clientY,
+      target: event.target,
+      button: 0,
+      shiftKey: false,
+      ctrlKey: false,
+      metaKey: false
+    };
+  },
+
+  onKeyDown(event) {
+    // Only handle if this flow is focused
+    if (!this.container.contains(document.activeElement) && document.activeElement !== document.body) {
+      return;
+    }
+
+    const key = event.key;
+    const ctrl = event.ctrlKey || event.metaKey;
+
+    // Delete selected
+    if (key === 'Backspace' || key === 'Delete') {
+      if (this.selectedNodes.size > 0 || this.selectedEdges.size > 0) {
+        event.preventDefault();
+        this.pushEvent('lf:delete_selected', {});
+      }
+    }
+
+    // Select all
+    if (ctrl && key === 'a') {
+      event.preventDefault();
+      this.selection.selectAll();
+    }
+
+    // Escape - clear selection
+    if (key === 'Escape') {
+      this.selection.clearSelection();
+      if (this.connection.isConnecting()) {
+        this.connection.endConnection({ clientX: 0, clientY: 0 });
+      }
+    }
+  },
+
+  onKeyUp(event) {
+    // Handle key up events if needed
+  },
+
+  // ===== Viewport Operations =====
+
+  applyViewportTransform() {
+    const { x, y, zoom } = this.viewport;
+    this.viewportEl.style.transform = `translate(${x}px, ${y}px) scale(${zoom})`;
+  },
+
+  // ===== Server Communication =====
+
+  pushNodeChange(changes) {
+    if (changes.length === 0) return;
+    this.pushEvent('lf:node_change', { changes });
+  },
+
+  pushEdgeChange(changes) {
+    if (changes.length === 0) return;
+    this.pushEvent('lf:edge_change', { changes });
+  },
+
+  pushViewportChange() {
+    this.pushEvent('lf:viewport_change', this.viewport);
+  },
+
+  // ===== Server Commands =====
+
+  handleEvent(event, payload) {
+    switch (event) {
+      case 'lf:fit_view':
+        this.panZoom.fitView(payload.padding, payload.duration);
+        break;
+      case 'lf:zoom_to':
+        this.panZoom.zoomTo(payload.zoom, payload.duration);
+        break;
+      case 'lf:pan_to':
+        this.panZoom.animateViewport(this.viewport, {
+          x: payload.x,
+          y: payload.y,
+          zoom: this.viewport.zoom
+        }, payload.duration || 200);
+        break;
+      case 'lf:set_viewport':
+        this.viewport = { x: payload.x, y: payload.y, zoom: payload.zoom };
+        this.applyViewportTransform();
+        break;
+    }
+  }
+};
