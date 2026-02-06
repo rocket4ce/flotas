@@ -27,12 +27,13 @@ import topbar from "../vendor/topbar"
 
 // LiveFlow - Interactive flow diagram library
 import { LiveFlowHook } from "./live_flow/index.js"
+import { CursorOverlayHook } from "./cursor_overlay.js"
 
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,
   params: {_csrf_token: csrfToken},
-  hooks: {...colocatedHooks, LiveFlow: LiveFlowHook},
+  hooks: {...colocatedHooks, LiveFlow: LiveFlowHook, CursorOverlay: CursorOverlayHook},
 })
 
 // Show progress bar on live navigation and form submits

@@ -158,13 +158,6 @@ defmodule LiveFlow.Components.Edge do
   end
 
   # Get the position of a handle on a node
-  defp get_handle_position(%Node{measured: false} = node, _handle_id, type) do
-    # Node not measured yet, use position as approximation
-    pos = node.position
-    default_pos = if type == :source, do: :right, else: :left
-    {pos, default_pos}
-  end
-
   defp get_handle_position(%Node{} = node, handle_id, type) do
     # Find the handle
     handle = find_handle(node.handles, handle_id, type)

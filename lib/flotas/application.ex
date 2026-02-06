@@ -12,8 +12,8 @@ defmodule Flotas.Application do
       Flotas.Repo,
       {DNSCluster, query: Application.get_env(:flotas, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Flotas.PubSub},
-      # Start a worker by calling: Flotas.Worker.start_link(arg)
-      # {Flotas.Worker, arg},
+      Flotas.FlowRealtimeStore,
+      FlotasWeb.Presence,
       # Start to serve requests, typically the last entry
       FlotasWeb.Endpoint
     ]

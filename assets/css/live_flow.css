@@ -757,3 +757,32 @@
 .dark .lf-action-param-val {
   color: #d1d5db;
 }
+
+/* ===== Remote Cursors (Realtime Collaboration) ===== */
+.lf-remote-cursor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 1000;
+  transition: transform 0.1s ease-out;
+  will-change: transform;
+}
+
+.lf-remote-cursor svg {
+  display: block;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3));
+}
+
+.lf-remote-cursor-label {
+  position: absolute;
+  left: 16px;
+  top: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  color: white;
+  padding: 1px 6px;
+  border-radius: 3px;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
