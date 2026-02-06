@@ -16,7 +16,8 @@ defmodule FlotasWeb.FlowDemoLive do
      assign(socket,
        page_title: "LiveFlow Demo",
        flow: flow,
-       node_types: %{}
+       node_types: %{},
+       lf_theme: nil
      )}
   end
 
@@ -29,7 +30,7 @@ defmodule FlotasWeb.FlowDemoLive do
           <h1 class="text-2xl font-bold">LiveFlow Demo</h1>
           <p class="text-sm text-base-content/70">Interactive node-based flow diagram</p>
 
-          <div class="flex gap-2 mt-3">
+          <div class="flex gap-2 mt-3 items-center">
             <button class="btn btn-sm btn-primary" phx-click="add_node">
               Add Node
             </button>
@@ -39,6 +40,14 @@ defmodule FlotasWeb.FlowDemoLive do
             <button class="btn btn-sm" phx-click="fit_view">
               Fit View
             </button>
+            <div class="divider divider-horizontal mx-1"></div>
+            <label class="text-sm font-medium">Theme:</label>
+            <select class="select select-sm select-bordered w-40" phx-change="change_theme" name="theme">
+              <option value="" selected={@lf_theme == nil}>auto</option>
+              <option :for={t <- ~w(light dark ocean forest sunset synthwave nord autumn cyberpunk pastel dracula coffee)} value={t} selected={@lf_theme == t}>
+                {t}
+              </option>
+            </select>
           </div>
         </div>
 
@@ -54,7 +63,8 @@ defmodule FlotasWeb.FlowDemoLive do
                 background: :dots,
                 fit_view_on_init: true,
                 snap_to_grid: true,
-                snap_grid: {20, 20}
+                snap_grid: {20, 20},
+                theme: @lf_theme
               }
             }
             node_types={@node_types}
@@ -108,6 +118,15 @@ defmodule FlotasWeb.FlowDemoLive do
   def handle_event("reset_flow", _params, socket) do
     flow = create_demo_flow()
     {:noreply, assign(socket, flow: flow)}
+  end
+
+  @impl true
+  def handle_event("change_theme", %{"theme" => ""}, socket) do
+    {:noreply, assign(socket, lf_theme: nil)}
+  end
+
+  def handle_event("change_theme", %{"theme" => theme}, socket) do
+    {:noreply, assign(socket, lf_theme: theme)}
   end
 
   @impl true

@@ -105,17 +105,21 @@
 /* This file is for your main application CSS */
 
 /* LiveFlow theme plugin. Define custom themes for the flow diagram library.
-   Built-in themes: "light" (default) and "dark".
+   Built-in themes: light, dark, ocean, forest, sunset, synthwave, nord,
+   autumn, cyberpunk, pastel, dracula, coffee.
    Create your own by adding another @plugin block with custom --lf-* variables. */
-@plugin "../vendor/liveflow-theme" {
-  name: "light";
-  default: true;
-}
-
-@plugin "../vendor/liveflow-theme" {
-  name: "dark";
-  prefersdark: true;
-}
+@plugin "../js/live_flow/liveflow-theme" { name: "light"; default: true; }
+@plugin "../js/live_flow/liveflow-theme" { name: "dark"; prefersdark: true; }
+@plugin "../js/live_flow/liveflow-theme" { name: "ocean"; }
+@plugin "../js/live_flow/liveflow-theme" { name: "forest"; }
+@plugin "../js/live_flow/liveflow-theme" { name: "sunset"; }
+@plugin "../js/live_flow/liveflow-theme" { name: "synthwave"; }
+@plugin "../js/live_flow/liveflow-theme" { name: "nord"; }
+@plugin "../js/live_flow/liveflow-theme" { name: "autumn"; }
+@plugin "../js/live_flow/liveflow-theme" { name: "cyberpunk"; }
+@plugin "../js/live_flow/liveflow-theme" { name: "pastel"; }
+@plugin "../js/live_flow/liveflow-theme" { name: "dracula"; }
+@plugin "../js/live_flow/liveflow-theme" { name: "coffee"; }
 
 /* LiveFlow - Interactive flow diagram library */
 @import "./live_flow.css";
