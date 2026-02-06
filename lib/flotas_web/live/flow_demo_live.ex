@@ -194,8 +194,9 @@ defmodule FlotasWeb.FlowDemoLive do
   end
 
   @impl true
-  def handle_event("lf:viewport_change", _params, socket) do
-    {:noreply, socket}
+  def handle_event("lf:viewport_change", params, socket) do
+    flow = State.update_viewport(socket.assigns.flow, params)
+    {:noreply, assign(socket, flow: flow)}
   end
 
   @impl true
