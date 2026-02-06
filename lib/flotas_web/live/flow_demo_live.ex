@@ -196,6 +196,11 @@ defmodule FlotasWeb.FlowDemoLive do
   end
 
   @impl true
+  def handle_event("lf:viewport_change", _params, socket) do
+    {:noreply, socket}
+  end
+
+  @impl true
   def handle_info({:nodes_change, _changes}, socket) do
     # Changes are already applied in the Flow component
     {:noreply, socket}
