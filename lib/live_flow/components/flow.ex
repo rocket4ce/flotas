@@ -245,37 +245,10 @@ defmodule LiveFlow.Components.Flow do
   end
 
   @impl true
-  def handle_event("lf:connect_end", params, socket) do
-    source = params["source"]
-    target = params["target"]
-    source_handle = params["source_handle"]
-    target_handle = params["target_handle"]
-
-    if source && target && source != target do
-      # Validate connection
-      if valid_connection?(socket.assigns, source, target, source_handle, target_handle) do
-        edge_id = generate_edge_id()
-
-        edge =
-          LiveFlow.Edge.new(
-            edge_id,
-            source,
-            target,
-            source_handle: source_handle,
-            target_handle: target_handle
-          )
-
-        flow = State.add_edge(socket.assigns.flow, edge)
-
-        notify_callback(socket.assigns.on_connect, edge)
-
-        {:noreply, assign(socket, flow: flow, connecting: nil)}
-      else
-        {:noreply, assign(socket, connecting: nil)}
-      end
-    else
-      {:noreply, assign(socket, connecting: nil)}
-    end
+  def handle_event("lf:connect_end", _params, socket) do
+    # Edge creation is handled by the parent LiveView.
+    # This handler only clears the connecting state.
+    {:noreply, assign(socket, connecting: nil)}
   end
 
   @impl true

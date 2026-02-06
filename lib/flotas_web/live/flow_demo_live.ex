@@ -168,24 +168,22 @@ defmodule FlotasWeb.FlowDemoLive do
 
   @impl true
   def handle_event("lf:connect_end", params, socket) do
-    # Connection completed or cancelled
-    case params do
-      %{"source" => source, "target" => target} when not is_nil(target) ->
-        # Valid connection made - create new edge
-        edge_id = "e-#{System.unique_integer([:positive])}"
+    source = params["source"]
+    target = params["target"]
 
-        edge =
-          Edge.new(edge_id, source, target,
-            source_handle: params["source_handle"],
-            target_handle: params["target_handle"]
-          )
+    if source && target && source != target do
+      edge_id = "e-#{System.unique_integer([:positive])}"
 
-        flow = State.add_edge(socket.assigns.flow, edge)
-        {:noreply, assign(socket, flow: flow)}
+      edge =
+        Edge.new(edge_id, source, target,
+          source_handle: params["source_handle"],
+          target_handle: params["target_handle"]
+        )
 
-      _ ->
-        # Connection cancelled
-        {:noreply, socket}
+      flow = State.add_edge(socket.assigns.flow, edge)
+      {:noreply, assign(socket, flow: flow)}
+    else
+      {:noreply, socket}
     end
   end
 

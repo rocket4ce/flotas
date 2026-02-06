@@ -88,14 +88,14 @@ export class ConnectionManager {
     if (target && this.isValidConnection(this.connecting, target)) {
       const isSourceHandle = this.connecting.handleType === 'source';
 
-      this.hook.pushEventTo(this.hook.el, 'lf:connect_end', {
+      this.hook.pushEvent('lf:connect_end', {
         source: isSourceHandle ? this.connecting.nodeId : target.nodeId,
         source_handle: isSourceHandle ? this.connecting.handleId : target.handleId,
         target: isSourceHandle ? target.nodeId : this.connecting.nodeId,
         target_handle: isSourceHandle ? target.handleId : this.connecting.handleId
       });
     } else {
-      this.hook.pushEventTo(this.hook.el, 'lf:connect_cancel', {});
+      this.hook.pushEvent('lf:connect_cancel', {});
     }
 
     this.connecting = null;
