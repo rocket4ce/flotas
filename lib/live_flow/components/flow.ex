@@ -497,15 +497,6 @@ defmodule LiveFlow.Components.Flow do
     end)
   end
 
-  defp valid_connection?(_assigns, source, target, _source_handle, _target_handle) do
-    # Basic validation: can't connect to self
-    source != target
-  end
-
-  defp generate_edge_id do
-    "edge-#{System.unique_integer([:positive])}"
-  end
-
   defp notify_callback(nil, _data), do: :ok
   defp notify_callback(callback, data) when is_function(callback, 1), do: callback.(data)
   defp notify_callback(_callback, _data), do: :ok
