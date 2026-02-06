@@ -91,8 +91,6 @@ defmodule Flotas.Pipeline.Engine do
 
   # Execute pipeline in topological order
   defp run_pipeline(sorted_node_ids, flow, caller_pid) do
-    graph = build_graph(flow)
-
     # outputs tracks: %{node_id => output_data}
     Enum.reduce(sorted_node_ids, %{}, fn node_id, outputs ->
       node = Map.get(flow.nodes, node_id)
@@ -101,29 +99,33 @@ defmodule Flotas.Pipeline.Engine do
         # Get input: find which upstream node feeds into this one
         input = get_node_input(node_id, flow, outputs)
 
-        send(caller_pid, {:node_started, node_id})
+        # Skip nodes on inactive condition branches
+        if input == :skip do
+          Map.put(outputs, node_id, :skip)
+        else
+          send(caller_pid, {:node_started, node_id})
 
-        start_time = System.monotonic_time(:millisecond)
+          start_time = System.monotonic_time(:millisecond)
 
-        try do
-          result = execute_node(node.type, node, input)
-          duration = System.monotonic_time(:millisecond) - start_time
-
-          case result do
-            {:condition, branch_value, output} ->
-              send(caller_pid, {:node_completed, node_id, output, duration, {:branch, branch_value}})
-              # Store output + branch info
-              Map.put(outputs, node_id, {:branched, branch_value, output})
-
-            output ->
-              send(caller_pid, {:node_completed, node_id, output, duration, nil})
-              Map.put(outputs, node_id, output)
-          end
-        rescue
-          e ->
+          try do
+            result = execute_node(node.type, node, input)
             duration = System.monotonic_time(:millisecond) - start_time
-            send(caller_pid, {:node_error, node_id, Exception.message(e), duration})
-            Map.put(outputs, node_id, :error)
+
+            case result do
+              {:condition, branch_value, output} ->
+                send(caller_pid, {:node_completed, node_id, output, duration, {:branch, branch_value}})
+                Map.put(outputs, node_id, {:branched, branch_value, output})
+
+              output ->
+                send(caller_pid, {:node_completed, node_id, output, duration, nil})
+                Map.put(outputs, node_id, output)
+            end
+          rescue
+            e ->
+              duration = System.monotonic_time(:millisecond) - start_time
+              send(caller_pid, {:node_error, node_id, Exception.message(e), duration})
+              Map.put(outputs, node_id, :error)
+          end
         end
       else
         outputs
@@ -177,12 +179,13 @@ defmodule Flotas.Pipeline.Engine do
   defp execute_node(:http, node, input) do
     url = interpolate_url(Map.get(node.data, :url, ""), input)
     method = Map.get(node.data, :method, "GET")
+    opts = [receive_timeout: 10_000, retry: :transient, max_retries: 1]
 
     response =
       case method do
-        "POST" -> Req.post!(url, json: input)
-        "PUT" -> Req.put!(url, json: input)
-        _ -> Req.get!(url)
+        "POST" -> Req.post!(url, [json: input] ++ opts)
+        "PUT" -> Req.put!(url, [json: input] ++ opts)
+        _ -> Req.get!(url, opts)
       end
 
     response.body

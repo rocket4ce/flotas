@@ -23,6 +23,7 @@ defmodule FlotasWeb.Router do
     live "/flow-demo", FlowDemoLive
     live "/flow-forms", FlowFormsLive
     live "/flow-realtime", FlowRealtimeLive
+    live "/flow-pipeline", FlowPipelineLive
   end
 
   # Other scopes may use custom stacks.
