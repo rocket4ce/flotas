@@ -367,7 +367,11 @@ defmodule FlotasWeb.FlowPipelineLive do
   @impl true
   def handle_info({:node_started, node_id}, socket) do
     node_statuses = Map.put(socket.assigns.node_statuses, node_id, %{status: :running})
-    flow = update_node_data_status(socket.assigns.flow, node_id, :running)
+
+    flow =
+      socket.assigns.flow
+      |> update_node_data_status(node_id, :running)
+      |> set_edges_targeting(node_id, "pipeline-edge-flowing")
 
     {:noreply, assign(socket, node_statuses: node_statuses, flow: flow)}
   end
@@ -401,8 +405,11 @@ defmodule FlotasWeb.FlowPipelineLive do
         _ -> flow
       end
 
-    # Mark edges from this node as complete
-    flow = update_edge_statuses(flow, node_id, :complete, extra)
+    # Mark incoming edges as completed, outgoing edges as flowing
+    flow =
+      flow
+      |> set_edges_targeting(node_id, "pipeline-edge-completed")
+      |> set_edges_from(node_id, "pipeline-edge-flowing", extra)
 
     {:noreply, assign(socket, node_statuses: node_statuses, flow: flow)}
   end
@@ -416,7 +423,10 @@ defmodule FlotasWeb.FlowPipelineLive do
         input: get_node_input_from_statuses(node_id, socket.assigns.flow, socket.assigns.node_statuses)
       })
 
-    flow = update_node_data_status(socket.assigns.flow, node_id, :error)
+    flow =
+      socket.assigns.flow
+      |> update_node_data_status(node_id, :error)
+      |> set_edges_targeting(node_id, "pipeline-edge-completed")
 
     {:noreply, assign(socket, node_statuses: node_statuses, flow: flow)}
   end
@@ -515,31 +525,61 @@ defmodule FlotasWeb.FlowPipelineLive do
         Map.put(acc, id, %{node | data: clean_data})
       end)
 
-    # Reset edge styles
+    # Reset edge styles and classes
     edges =
       Enum.reduce(flow.edges, %{}, fn {id, edge}, acc ->
-        Map.put(acc, id, %{edge | style: %{}, animated: false})
+        Map.put(acc, id, %{edge | style: %{}, animated: false, class: nil})
       end)
 
     %{flow | nodes: nodes, edges: edges}
   end
 
-  defp update_edge_statuses(flow, source_node_id, _status, extra) do
+  # Set CSS class on all edges targeting a specific node
+  defp set_edges_targeting(flow, target_node_id, class) do
+    edges =
+      Enum.reduce(flow.edges, flow.edges, fn {id, edge}, acc ->
+        if edge.target == target_node_id do
+          Map.put(acc, id, %{edge | class: class, style: %{}, animated: false})
+        else
+          acc
+        end
+      end)
+
+    %{flow | edges: edges}
+  end
+
+  # Set CSS class on edges from a source node, respecting condition branches
+  defp set_edges_from(flow, source_node_id, class, extra) do
     edges =
       Enum.reduce(flow.edges, flow.edges, fn {id, edge}, acc ->
         if edge.source == source_node_id do
-          should_activate =
-            case extra do
-              {:branch, true} -> edge.source_handle == "true-out"
-              {:branch, false} -> edge.source_handle == "false-out"
-              _ -> true
-            end
+          case extra do
+            {:branch, true} ->
+              cond do
+                edge.source_handle == "true-out" ->
+                  Map.put(acc, id, %{edge | class: class, style: %{}, animated: false})
 
-          if should_activate do
-            updated = %{edge | style: %{"stroke" => "#22c55e", "stroke-width" => "2"}, animated: true}
-            Map.put(acc, id, updated)
-          else
-            acc
+                edge.source_handle == "false-out" ->
+                  Map.put(acc, id, %{edge | class: "pipeline-edge-inactive", style: %{}, animated: false})
+
+                true ->
+                  Map.put(acc, id, %{edge | class: class, style: %{}, animated: false})
+              end
+
+            {:branch, false} ->
+              cond do
+                edge.source_handle == "false-out" ->
+                  Map.put(acc, id, %{edge | class: class, style: %{}, animated: false})
+
+                edge.source_handle == "true-out" ->
+                  Map.put(acc, id, %{edge | class: "pipeline-edge-inactive", style: %{}, animated: false})
+
+                true ->
+                  Map.put(acc, id, %{edge | class: class, style: %{}, animated: false})
+              end
+
+            _ ->
+              Map.put(acc, id, %{edge | class: class, style: %{}, animated: false})
           end
         else
           acc

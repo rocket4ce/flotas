@@ -969,6 +969,37 @@
   50% { box-shadow: 0 0 0 5px rgba(59, 130, 246, 0.1); }
 }
 
+/* Pipeline edge animations */
+.pipeline-edge-flowing .lf-edge {
+  stroke: #3b82f6 !important;
+  stroke-width: 2.5;
+  stroke-dasharray: 8 4;
+  animation: pipeline-flow 0.6s linear infinite;
+  filter: drop-shadow(0 0 3px rgba(59, 130, 246, 0.4));
+}
+
+.pipeline-edge-completed .lf-edge {
+  stroke: #22c55e !important;
+  stroke-width: 2.5;
+  stroke-dasharray: none;
+  animation: none;
+  transition: stroke 0.3s ease;
+  filter: drop-shadow(0 0 2px rgba(34, 197, 94, 0.3));
+}
+
+.pipeline-edge-inactive .lf-edge {
+  stroke: #94a3b8 !important;
+  stroke-width: 1.5;
+  opacity: 0.4;
+  animation: none;
+}
+
+@keyframes pipeline-flow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
 /* Dark mode */
 [data-theme="dark"] .pipeline-node,
 .dark .pipeline-node {
