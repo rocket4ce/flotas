@@ -160,6 +160,7 @@ defmodule LiveFlow.Changes.EdgeChange do
 
   defp parse_edge_type(nil), do: :bezier
   defp parse_edge_type(type) when is_atom(type), do: type
+
   defp parse_edge_type(type) when is_binary(type) do
     case type do
       "bezier" -> :bezier

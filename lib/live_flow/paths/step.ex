@@ -56,7 +56,15 @@ defmodule LiveFlow.Paths.Step do
 
       {:right, :left} ->
         mid_y = (sy + ty) / 2
-        [{sx, sy}, {sx + offset, sy}, {sx + offset, mid_y}, {tx - offset, mid_y}, {tx - offset, ty}, {tx, ty}]
+
+        [
+          {sx, sy},
+          {sx + offset, sy},
+          {sx + offset, mid_y},
+          {tx - offset, mid_y},
+          {tx - offset, ty},
+          {tx, ty}
+        ]
 
       {:left, :right} when sx > tx + offset * 2 ->
         mid_x = (sx + tx) / 2
@@ -64,7 +72,15 @@ defmodule LiveFlow.Paths.Step do
 
       {:left, :right} ->
         mid_y = (sy + ty) / 2
-        [{sx, sy}, {sx - offset, sy}, {sx - offset, mid_y}, {tx + offset, mid_y}, {tx + offset, ty}, {tx, ty}]
+
+        [
+          {sx, sy},
+          {sx - offset, sy},
+          {sx - offset, mid_y},
+          {tx + offset, mid_y},
+          {tx + offset, ty},
+          {tx, ty}
+        ]
 
       {:bottom, :top} when ty > sy + offset * 2 ->
         mid_y = (sy + ty) / 2
@@ -72,7 +88,15 @@ defmodule LiveFlow.Paths.Step do
 
       {:bottom, :top} ->
         mid_x = (sx + tx) / 2
-        [{sx, sy}, {sx, sy + offset}, {mid_x, sy + offset}, {mid_x, ty - offset}, {tx, ty - offset}, {tx, ty}]
+
+        [
+          {sx, sy},
+          {sx, sy + offset},
+          {mid_x, sy + offset},
+          {mid_x, ty - offset},
+          {tx, ty - offset},
+          {tx, ty}
+        ]
 
       {:top, :bottom} when sy > ty + offset * 2 ->
         mid_y = (sy + ty) / 2
@@ -80,7 +104,15 @@ defmodule LiveFlow.Paths.Step do
 
       {:top, :bottom} ->
         mid_x = (sx + tx) / 2
-        [{sx, sy}, {sx, sy - offset}, {mid_x, sy - offset}, {mid_x, ty + offset}, {tx, ty + offset}, {tx, ty}]
+
+        [
+          {sx, sy},
+          {sx, sy - offset},
+          {mid_x, sy - offset},
+          {mid_x, ty + offset},
+          {tx, ty + offset},
+          {tx, ty}
+        ]
 
       # Same side connections
       {:right, :right} ->

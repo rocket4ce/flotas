@@ -62,9 +62,9 @@ defmodule LiveFlow.Viewport do
   @spec new(keyword()) :: t()
   def new(opts \\ []) do
     %__MODULE__{
-      x: (Keyword.get(opts, :x, 0) * 1.0),
-      y: (Keyword.get(opts, :y, 0) * 1.0),
-      zoom: (Keyword.get(opts, :zoom, 1.0) * 1.0)
+      x: Keyword.get(opts, :x, 0) * 1.0,
+      y: Keyword.get(opts, :y, 0) * 1.0,
+      zoom: Keyword.get(opts, :zoom, 1.0) * 1.0
     }
   end
 

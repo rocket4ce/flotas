@@ -88,7 +88,8 @@ defmodule LiveFlow.Components.NodeWrapper do
   attr :node, Node, required: true
 
   def default_node(assigns) do
-    label = Map.get(assigns.node.data, :label) || Map.get(assigns.node.data, "label") || assigns.node.id
+    label =
+      Map.get(assigns.node.data, :label) || Map.get(assigns.node.data, "label") || assigns.node.id
 
     assigns = assign(assigns, :label, label)
 

@@ -26,7 +26,8 @@ defmodule LiveFlow.Paths.Bezier do
     {c2x, c2y} = control_point(tx, ty, target_pos, curvature, tx, ty, sx, sy)
 
     # Generate SVG path
-    path = "M #{format(sx)},#{format(sy)} C #{format(c1x)},#{format(c1y)} #{format(c2x)},#{format(c2y)} #{format(tx)},#{format(ty)}"
+    path =
+      "M #{format(sx)},#{format(sy)} C #{format(c1x)},#{format(c1y)} #{format(c2x)},#{format(c2y)} #{format(tx)},#{format(ty)}"
 
     # Calculate label position at t=0.5
     {label_x, label_y} = bezier_point(0.5, sx, sy, c1x, c1y, c2x, c2y, tx, ty)

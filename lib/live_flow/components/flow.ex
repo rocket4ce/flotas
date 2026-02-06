@@ -138,7 +138,14 @@ defmodule LiveFlow.Components.Flow do
             <marker id="lf-arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
               <path d="M2,2 L2,10 L10,6 z" fill="currentColor" />
             </marker>
-            <marker id="lf-arrow-closed" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+            <marker
+              id="lf-arrow-closed"
+              markerWidth="12"
+              markerHeight="12"
+              refX="10"
+              refY="6"
+              orient="auto"
+            >
               <path d="M2,2 L2,10 L10,6 z" fill="currentColor" stroke="currentColor" stroke-width="1" />
             </marker>
           </defs>
@@ -258,13 +265,14 @@ defmodule LiveFlow.Components.Flow do
       if valid_connection?(socket.assigns, source, target, source_handle, target_handle) do
         edge_id = generate_edge_id()
 
-        edge = LiveFlow.Edge.new(
-          edge_id,
-          source,
-          target,
-          source_handle: source_handle,
-          target_handle: target_handle
-        )
+        edge =
+          LiveFlow.Edge.new(
+            edge_id,
+            source,
+            target,
+            source_handle: source_handle,
+            target_handle: target_handle
+          )
 
         flow = State.add_edge(socket.assigns.flow, edge)
 
@@ -351,13 +359,23 @@ defmodule LiveFlow.Components.Flow do
 
   @impl true
   def handle_event("lf:zoom_in", _params, socket) do
-    socket = push_event(socket, "lf:zoom_to", %{zoom: socket.assigns.flow.viewport.zoom * 1.2, duration: 200})
+    socket =
+      push_event(socket, "lf:zoom_to", %{
+        zoom: socket.assigns.flow.viewport.zoom * 1.2,
+        duration: 200
+      })
+
     {:noreply, socket}
   end
 
   @impl true
   def handle_event("lf:zoom_out", _params, socket) do
-    socket = push_event(socket, "lf:zoom_to", %{zoom: socket.assigns.flow.viewport.zoom / 1.2, duration: 200})
+    socket =
+      push_event(socket, "lf:zoom_to", %{
+        zoom: socket.assigns.flow.viewport.zoom / 1.2,
+        duration: 200
+      })
+
     {:noreply, socket}
   end
 
@@ -396,18 +414,52 @@ defmodule LiveFlow.Components.Flow do
     ~H"""
     <div class="lf-controls">
       <button class="lf-controls-button" phx-click="lf:zoom_in" phx-target={@target} title="Zoom In">
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/>
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /><line
+            x1="11"
+            y1="8"
+            x2="11"
+            y2="14"
+          /><line x1="8" y1="11" x2="14" y2="11" />
         </svg>
       </button>
       <button class="lf-controls-button" phx-click="lf:zoom_out" phx-target={@target} title="Zoom Out">
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/>
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /><line
+            x1="8"
+            y1="11"
+            x2="14"
+            y2="11"
+          />
         </svg>
       </button>
       <button class="lf-controls-button" phx-click="lf:fit_view" phx-target={@target} title="Fit View">
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
         </svg>
       </button>
     </div>
@@ -435,10 +487,12 @@ defmodule LiveFlow.Components.Flow do
     viewport_style =
       if bounds do
         # Viewport rectangle in minimap coordinates
-        vp_x = (-vp.x / vp.zoom) * scale + 10 - bounds.x * scale
-        vp_y = (-vp.y / vp.zoom) * scale + 10 - bounds.y * scale
-        vp_w = (800 / vp.zoom) * scale  # Assuming 800px container
-        vp_h = (600 / vp.zoom) * scale  # Assuming 600px container
+        vp_x = -vp.x / vp.zoom * scale + 10 - bounds.x * scale
+        vp_y = -vp.y / vp.zoom * scale + 10 - bounds.y * scale
+        # Assuming 800px container
+        vp_w = 800 / vp.zoom * scale
+        # Assuming 600px container
+        vp_h = 600 / vp.zoom * scale
         "left: #{vp_x}px; top: #{vp_y}px; width: #{vp_w}px; height: #{vp_h}px"
       else
         ""

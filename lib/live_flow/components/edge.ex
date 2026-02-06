@@ -36,8 +36,11 @@ defmodule LiveFlow.Components.Edge do
     target_node = assigns.target_node
 
     # Calculate handle positions
-    {source_pos, source_handle_position} = get_handle_position(source_node, edge.source_handle, :source)
-    {target_pos, target_handle_position} = get_handle_position(target_node, edge.target_handle, :target)
+    {source_pos, source_handle_position} =
+      get_handle_position(source_node, edge.source_handle, :source)
+
+    {target_pos, target_handle_position} =
+      get_handle_position(target_node, edge.target_handle, :target)
 
     # Calculate path
     path_module = Path.module_for_type(edge.type)

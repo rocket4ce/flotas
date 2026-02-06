@@ -129,11 +129,7 @@ defmodule LiveFlow.State do
       edges
       |> Map.reject(fn {_eid, edge} -> Edge.connects_to?(edge, id) end)
 
-    %{state |
-      nodes: Map.delete(nodes, id),
-      edges: edges,
-      selected_nodes: MapSet.delete(sel, id)
-    }
+    %{state | nodes: Map.delete(nodes, id), edges: edges, selected_nodes: MapSet.delete(sel, id)}
   end
 
   @doc """
@@ -194,10 +190,7 @@ defmodule LiveFlow.State do
   """
   @spec remove_edge(t(), String.t()) :: t()
   def remove_edge(%__MODULE__{edges: edges, selected_edges: sel} = state, id) do
-    %{state |
-      edges: Map.delete(edges, id),
-      selected_edges: MapSet.delete(sel, id)
-    }
+    %{state | edges: Map.delete(edges, id), selected_edges: MapSet.delete(sel, id)}
   end
 
   @doc """
@@ -230,7 +223,13 @@ defmodule LiveFlow.State do
   Checks if an edge already exists between two nodes.
   """
   @spec edge_exists?(t(), String.t(), String.t(), String.t() | nil, String.t() | nil) :: boolean()
-  def edge_exists?(%__MODULE__{edges: edges}, source, target, source_handle \\ nil, target_handle \\ nil) do
+  def edge_exists?(
+        %__MODULE__{edges: edges},
+        source,
+        target,
+        source_handle \\ nil,
+        target_handle \\ nil
+      ) do
     edges
     |> Map.values()
     |> Enum.any?(fn edge ->
@@ -348,11 +347,12 @@ defmodule LiveFlow.State do
       |> Enum.map(fn {id, edge} -> {id, %{edge | selected: false}} end)
       |> Map.new()
 
-    %{state |
-      nodes: nodes,
-      edges: edges,
-      selected_nodes: MapSet.new(),
-      selected_edges: MapSet.new()
+    %{
+      state
+      | nodes: nodes,
+        edges: edges,
+        selected_nodes: MapSet.new(),
+        selected_edges: MapSet.new()
     }
   end
 
@@ -371,11 +371,12 @@ defmodule LiveFlow.State do
       |> Enum.map(fn {id, edge} -> {id, %{edge | selected: true}} end)
       |> Map.new()
 
-    %{state |
-      nodes: nodes,
-      edges: edges,
-      selected_nodes: MapSet.new(Map.keys(nodes)),
-      selected_edges: MapSet.new(Map.keys(edges))
+    %{
+      state
+      | nodes: nodes,
+        edges: edges,
+        selected_nodes: MapSet.new(Map.keys(nodes)),
+        selected_edges: MapSet.new(Map.keys(edges))
     }
   end
 
@@ -466,8 +467,10 @@ defmodule LiveFlow.State do
       %{
         x: bounds |> Enum.map(& &1.x) |> Enum.min(),
         y: bounds |> Enum.map(& &1.y) |> Enum.min(),
-        width: (bounds |> Enum.map(& &1.x2) |> Enum.max()) - (bounds |> Enum.map(& &1.x) |> Enum.min()),
-        height: (bounds |> Enum.map(& &1.y2) |> Enum.max()) - (bounds |> Enum.map(& &1.y) |> Enum.min())
+        width:
+          (bounds |> Enum.map(& &1.x2) |> Enum.max()) - (bounds |> Enum.map(& &1.x) |> Enum.min()),
+        height:
+          (bounds |> Enum.map(& &1.y2) |> Enum.max()) - (bounds |> Enum.map(& &1.y) |> Enum.min())
       }
     end
   end

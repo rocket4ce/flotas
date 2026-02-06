@@ -64,7 +64,9 @@ defmodule LiveFlow.Components.Handle do
   attr :class, :string, default: nil
 
   def source(assigns) do
-    handle = LiveFlow.Handle.source(assigns.position, id: assigns.id, connectable: assigns.connectable)
+    handle =
+      LiveFlow.Handle.source(assigns.position, id: assigns.id, connectable: assigns.connectable)
+
     assigns = assign(assigns, :handle, handle)
 
     ~H"""
@@ -82,7 +84,9 @@ defmodule LiveFlow.Components.Handle do
   attr :class, :string, default: nil
 
   def target(assigns) do
-    handle = LiveFlow.Handle.target(assigns.position, id: assigns.id, connectable: assigns.connectable)
+    handle =
+      LiveFlow.Handle.target(assigns.position, id: assigns.id, connectable: assigns.connectable)
+
     assigns = assign(assigns, :handle, handle)
 
     ~H"""

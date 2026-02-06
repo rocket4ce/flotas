@@ -59,7 +59,15 @@ defmodule LiveFlow.Paths.Smoothstep do
 
       {:right, :left} ->
         mid_y = (sy + ty) / 2
-        [{sx, sy}, {sx + offset, sy}, {sx + offset, mid_y}, {tx - offset, mid_y}, {tx - offset, ty}, {tx, ty}]
+
+        [
+          {sx, sy},
+          {sx + offset, sy},
+          {sx + offset, mid_y},
+          {tx - offset, mid_y},
+          {tx - offset, ty},
+          {tx, ty}
+        ]
 
       {:left, :right} when sx > tx + offset * 2 ->
         mid_x = (sx + tx) / 2
@@ -67,7 +75,15 @@ defmodule LiveFlow.Paths.Smoothstep do
 
       {:left, :right} ->
         mid_y = (sy + ty) / 2
-        [{sx, sy}, {sx - offset, sy}, {sx - offset, mid_y}, {tx + offset, mid_y}, {tx + offset, ty}, {tx, ty}]
+
+        [
+          {sx, sy},
+          {sx - offset, sy},
+          {sx - offset, mid_y},
+          {tx + offset, mid_y},
+          {tx + offset, ty},
+          {tx, ty}
+        ]
 
       {:bottom, :top} when ty > sy + offset * 2 ->
         mid_y = (sy + ty) / 2
@@ -75,7 +91,15 @@ defmodule LiveFlow.Paths.Smoothstep do
 
       {:bottom, :top} ->
         mid_x = (sx + tx) / 2
-        [{sx, sy}, {sx, sy + offset}, {mid_x, sy + offset}, {mid_x, ty - offset}, {tx, ty - offset}, {tx, ty}]
+
+        [
+          {sx, sy},
+          {sx, sy + offset},
+          {mid_x, sy + offset},
+          {mid_x, ty - offset},
+          {tx, ty - offset},
+          {tx, ty}
+        ]
 
       {:top, :bottom} when sy > ty + offset * 2 ->
         mid_y = (sy + ty) / 2
@@ -83,7 +107,15 @@ defmodule LiveFlow.Paths.Smoothstep do
 
       {:top, :bottom} ->
         mid_x = (sx + tx) / 2
-        [{sx, sy}, {sx, sy - offset}, {mid_x, sy - offset}, {mid_x, ty + offset}, {tx, ty + offset}, {tx, ty}]
+
+        [
+          {sx, sy},
+          {sx, sy - offset},
+          {mid_x, sy - offset},
+          {mid_x, ty + offset},
+          {tx, ty + offset},
+          {tx, ty}
+        ]
 
       {:right, :right} ->
         max_x = max(sx, tx) + offset
@@ -101,15 +133,32 @@ defmodule LiveFlow.Paths.Smoothstep do
         max_y = max(sy, ty) + offset
         [{sx, sy}, {sx, max_y}, {tx, max_y}, {tx, ty}]
 
-      {:right, :top} -> [{sx, sy}, {tx, sy}, {tx, ty}]
-      {:right, :bottom} -> [{sx, sy}, {tx, sy}, {tx, ty}]
-      {:left, :top} -> [{sx, sy}, {tx, sy}, {tx, ty}]
-      {:left, :bottom} -> [{sx, sy}, {tx, sy}, {tx, ty}]
-      {:top, :right} -> [{sx, sy}, {sx, ty}, {tx, ty}]
-      {:top, :left} -> [{sx, sy}, {sx, ty}, {tx, ty}]
-      {:bottom, :right} -> [{sx, sy}, {sx, ty}, {tx, ty}]
-      {:bottom, :left} -> [{sx, sy}, {sx, ty}, {tx, ty}]
-      _ -> [{sx, sy}, {tx, ty}]
+      {:right, :top} ->
+        [{sx, sy}, {tx, sy}, {tx, ty}]
+
+      {:right, :bottom} ->
+        [{sx, sy}, {tx, sy}, {tx, ty}]
+
+      {:left, :top} ->
+        [{sx, sy}, {tx, sy}, {tx, ty}]
+
+      {:left, :bottom} ->
+        [{sx, sy}, {tx, sy}, {tx, ty}]
+
+      {:top, :right} ->
+        [{sx, sy}, {sx, ty}, {tx, ty}]
+
+      {:top, :left} ->
+        [{sx, sy}, {sx, ty}, {tx, ty}]
+
+      {:bottom, :right} ->
+        [{sx, sy}, {sx, ty}, {tx, ty}]
+
+      {:bottom, :left} ->
+        [{sx, sy}, {sx, ty}, {tx, ty}]
+
+      _ ->
+        [{sx, sy}, {tx, ty}]
     end
   end
 
@@ -121,31 +170,25 @@ defmodule LiveFlow.Paths.Smoothstep do
   defp build_smooth_path(points, radius) do
     [{x0, y0} | rest] = points
 
-    path_parts = ["M #{format(x0)},#{format(y0)}"]
+    initial_path = "M #{format(x0)},#{format(y0)}"
 
-    # Process points in groups of 3 (current, corner, next)
-    path_parts =
+    # Track both path segments and the last coordinate we processed
+    {path_segments, _last_point} =
       rest
       |> Enum.chunk_every(2, 1, :discard)
-      |> Enum.reduce(path_parts, fn [{cx, cy}, {nx, ny}], acc ->
-        # Calculate the direction vectors
-        # prev is last point we've processed
-        [{_, prev_part} | _] = Enum.reverse(acc)
-        {px, py} = parse_last_point(prev_part)
-
-        # Calculate rounded corner
-        corner_path = rounded_corner(px, py, cx, cy, nx, ny, radius)
-        acc ++ [corner_path]
+      |> Enum.reduce({[initial_path], {x0, y0}}, fn [{cx, cy}, {nx, ny}], {segments, {px, py}} ->
+        {corner_path, endpoint} = rounded_corner_with_endpoint(px, py, cx, cy, nx, ny, radius)
+        {segments ++ [corner_path], endpoint}
       end)
 
     # Add final line to last point
     {lx, ly} = List.last(rest)
-    path_parts = path_parts ++ ["L #{format(lx)},#{format(ly)}"]
+    path_segments = path_segments ++ ["L #{format(lx)},#{format(ly)}"]
 
-    Enum.join(path_parts, " ")
+    Enum.join(path_segments, " ")
   end
 
-  defp rounded_corner(px, py, cx, cy, nx, ny, radius) do
+  defp rounded_corner_with_endpoint(px, py, cx, cy, nx, ny, radius) do
     # Vector from corner to previous point
     v1x = px - cx
     v1y = py - cy
@@ -160,8 +203,8 @@ defmodule LiveFlow.Paths.Smoothstep do
     actual_radius = min(radius, min(len1, len2) / 2)
 
     if actual_radius < 1 do
-      # Too small for curve, just line
-      "L #{format(cx)},#{format(cy)}"
+      # Too small for curve, just line to corner
+      {"L #{format(cx)},#{format(cy)}", {cx, cy}}
     else
       # Normalize vectors
       n1x = v1x / len1
@@ -176,18 +219,10 @@ defmodule LiveFlow.Paths.Smoothstep do
       end_y = cy + n2y * actual_radius
 
       # Use quadratic bezier for smooth corner
-      "L #{format(start_x)},#{format(start_y)} Q #{format(cx)},#{format(cy)} #{format(end_x)},#{format(end_y)}"
-    end
-  end
+      path =
+        "L #{format(start_x)},#{format(start_y)} Q #{format(cx)},#{format(cy)} #{format(end_x)},#{format(end_y)}"
 
-  defp parse_last_point(part) do
-    # Parse last point from path segment like "M 10,20" or "L 30,40"
-    parts = String.split(part, ~r/[ML\s,]+/, trim: true)
-
-    case parts do
-      [x, y] -> {String.to_float(x), String.to_float(y)}
-      [_, _, _, _, x, y] -> {String.to_float(x), String.to_float(y)}  # Q command
-      _ -> {0.0, 0.0}
+      {path, {end_x, end_y}}
     end
   end
 

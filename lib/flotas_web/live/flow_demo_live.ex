@@ -47,14 +47,16 @@ defmodule FlotasWeb.FlowDemoLive do
             module={LiveFlow.Components.Flow}
             id="demo-flow"
             flow={@flow}
-            opts={%{
-              controls: true,
-              minimap: true,
-              background: :dots,
-              fit_view_on_init: true,
-              snap_to_grid: true,
-              snap_grid: {20, 20}
-            }}
+            opts={
+              %{
+                controls: true,
+                minimap: true,
+                background: :dots,
+                fit_view_on_init: true,
+                snap_to_grid: true,
+                snap_grid: {20, 20}
+              }
+            }
             node_types={@node_types}
             on_nodes_change={fn changes -> send(self(), {:nodes_change, changes}) end}
             on_edges_change={fn changes -> send(self(), {:edges_change, changes}) end}
@@ -86,15 +88,16 @@ defmodule FlotasWeb.FlowDemoLive do
     x = 100 + rem(node_count, 5) * 150
     y = 100 + div(node_count, 5) * 100
 
-    node = Node.new(
-      node_id,
-      %{x: x, y: y},
-      %{label: "Node #{node_count + 1}"},
-      handles: [
-        Handle.target(:left),
-        Handle.source(:right)
-      ]
-    )
+    node =
+      Node.new(
+        node_id,
+        %{x: x, y: y},
+        %{label: "Node #{node_count + 1}"},
+        handles: [
+          Handle.target(:left),
+          Handle.source(:right)
+        ]
+      )
 
     flow = State.add_node(socket.assigns.flow, node)
 
@@ -150,11 +153,13 @@ defmodule FlotasWeb.FlowDemoLive do
         handles: [Handle.target(:left), Handle.source(:right)]
       ),
       Node.new("merge", %{x: 450, y: 150}, %{label: "Merge"},
-        handles: [Handle.target(:left, id: "in-1"), Handle.target(:top, id: "in-2"), Handle.source(:right)]
+        handles: [
+          Handle.target(:left, id: "in-1"),
+          Handle.target(:top, id: "in-2"),
+          Handle.source(:right)
+        ]
       ),
-      Node.new("end", %{x: 650, y: 150}, %{label: "End"},
-        handles: [Handle.target(:left)]
-      )
+      Node.new("end", %{x: 650, y: 150}, %{label: "End"}, handles: [Handle.target(:left)])
     ]
 
     edges = [
