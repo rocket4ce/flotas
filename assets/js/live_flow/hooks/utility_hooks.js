@@ -28,18 +28,22 @@ export const FileImportHook = {
 /**
  * Triggers a file download from a push_event.
  * Listens for "lf:download_file" events with {content, filename, type}.
+ * Uses data URI for text content (more reliable across browsers).
  */
 export function setupDownloadHandler(liveSocket) {
   window.addEventListener('phx:lf:download_file', (event) => {
     const { content, filename, type } = event.detail;
-    const blob = new Blob([content], { type: type || 'application/octet-stream' });
-    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url;
+    a.href = 'data:' + (type || 'application/octet-stream') + ';charset=utf-8,' + encodeURIComponent(content);
     a.download = filename || 'download';
+    a.style.position = 'fixed';
+    a.style.left = '-9999px';
+    a.style.top = '-9999px';
+    a.style.opacity = '0';
     document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    a.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+    setTimeout(() => {
+      document.body.removeChild(a);
+    }, 10000);
   });
 }

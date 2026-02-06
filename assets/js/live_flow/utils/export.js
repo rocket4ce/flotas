@@ -26,6 +26,7 @@ function collectStyles() {
 
 /**
  * Reads node position and size data from the DOM.
+ * Captures only .lf-node-content innerHTML (excludes handles & delete button).
  */
 function getNodeData(container) {
   const viewport = container.querySelector('.lf-viewport');
@@ -44,18 +45,21 @@ function getNodeData(container) {
     const h = node.offsetHeight;
     const nodeStyle = getComputedStyle(node);
 
-    const labelEl = node.querySelector('.lf-default-node-label') ||
-                    node.querySelector('.lf-node-content');
+    const contentEl = node.querySelector('.lf-node-content');
+    const labelEl = node.querySelector('.lf-default-node-label') || contentEl;
     const label = labelEl ? labelEl.textContent.trim() : '';
+
+    const contentHTML = contentEl ? cleanHTML(contentEl.innerHTML) : '';
+    const contentStyle = contentEl ? getComputedStyle(contentEl) : {};
 
     result.push({
       x, y, w, h, label,
-      innerHTML: node.innerHTML,
+      innerHTML: contentHTML,
       bg: nodeStyle.backgroundColor,
       border: nodeStyle.border,
       borderRadius: nodeStyle.borderRadius,
       boxShadow: nodeStyle.boxShadow,
-      padding: nodeStyle.padding,
+      contentPadding: contentStyle.padding || '0px',
       color: nodeStyle.color,
       fontFamily: nodeStyle.fontFamily,
       fontSize: nodeStyle.fontSize,
@@ -63,6 +67,15 @@ function getNodeData(container) {
   });
 
   return result;
+}
+
+/**
+ * Strips Phoenix debug comments and data-phx attributes from HTML.
+ */
+function cleanHTML(html) {
+  return html
+    .replace(/<!--.*?-->/g, '')
+    .replace(/\s*data-phx-[a-z-]+="[^"]*"/g, '');
 }
 
 /**
@@ -254,13 +267,15 @@ export function exportSVG(container) {
     div.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
     div.innerHTML = node.innerHTML;
     div.style.cssText = `
+      width: ${node.w}px;
+      height: ${node.h}px;
+      box-sizing: border-box;
       font-family: ${node.fontFamily};
       font-size: ${node.fontSize};
       background: ${node.bg};
       border: ${node.border};
       border-radius: ${node.borderRadius};
       box-shadow: ${node.boxShadow};
-      padding: ${node.padding};
       color: ${node.color};
       overflow: hidden;
     `;
@@ -382,22 +397,40 @@ export function exportPNG(container, scale = 2) {
 
 /**
  * Downloads a blob as a file.
+ * Uses a visible anchor with delayed cleanup to ensure Safari/WebKit processes the download.
  */
 export function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = filename;
+  a.style.position = 'fixed';
+  a.style.left = '-9999px';
+  a.style.top = '-9999px';
+  a.style.opacity = '0';
   document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  a.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+  setTimeout(() => {
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, 10000);
 }
 
 /**
  * Downloads a string as a file.
+ * For text content, uses a data URI which is more reliable across browsers.
  */
 export function downloadString(content, filename, type) {
-  const blob = new Blob([content], { type });
-  downloadBlob(blob, filename);
+  const a = document.createElement('a');
+  a.href = 'data:' + (type || 'application/octet-stream') + ';charset=utf-8,' + encodeURIComponent(content);
+  a.download = filename;
+  a.style.position = 'fixed';
+  a.style.left = '-9999px';
+  a.style.top = '-9999px';
+  a.style.opacity = '0';
+  document.body.appendChild(a);
+  a.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+  setTimeout(() => {
+    document.body.removeChild(a);
+  }, 10000);
 }
