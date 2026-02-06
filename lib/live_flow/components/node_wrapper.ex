@@ -8,7 +8,7 @@ defmodule LiveFlow.Components.NodeWrapper do
 
   use Phoenix.LiveComponent
 
-  alias LiveFlow.{Node, Handle}
+  alias LiveFlow.Node
   alias LiveFlow.Components.Handle, as: HandleComponent
 
   @impl true

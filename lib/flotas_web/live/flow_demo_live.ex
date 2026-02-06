@@ -1,0 +1,170 @@
+defmodule FlotasWeb.FlowDemoLive do
+  @moduledoc """
+  Demo page for testing LiveFlow library.
+  """
+
+  use FlotasWeb, :live_view
+
+  alias LiveFlow.{State, Node, Edge, Handle}
+
+  @impl true
+  def mount(_params, _session, socket) do
+    # Create initial flow state
+    flow = create_demo_flow()
+
+    {:ok,
+     assign(socket,
+       page_title: "LiveFlow Demo",
+       flow: flow,
+       node_types: %{}
+     )}
+  end
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <Layouts.app flash={@flash}>
+      <div class="h-screen flex flex-col">
+        <div class="p-4 bg-base-200 border-b border-base-300">
+          <h1 class="text-2xl font-bold">LiveFlow Demo</h1>
+          <p class="text-sm text-base-content/70">Interactive node-based flow diagram</p>
+
+          <div class="flex gap-2 mt-3">
+            <button class="btn btn-sm btn-primary" phx-click="add_node">
+              Add Node
+            </button>
+            <button class="btn btn-sm btn-secondary" phx-click="reset_flow">
+              Reset
+            </button>
+            <button class="btn btn-sm" phx-click="fit_view">
+              Fit View
+            </button>
+          </div>
+        </div>
+
+        <div class="flex-1 relative">
+          <.live_component
+            module={LiveFlow.Components.Flow}
+            id="demo-flow"
+            flow={@flow}
+            opts={%{
+              controls: true,
+              minimap: true,
+              background: :dots,
+              fit_view_on_init: true,
+              snap_to_grid: true,
+              snap_grid: {20, 20}
+            }}
+            node_types={@node_types}
+            on_nodes_change={fn changes -> send(self(), {:nodes_change, changes}) end}
+            on_edges_change={fn changes -> send(self(), {:edges_change, changes}) end}
+            on_connect={fn edge -> send(self(), {:connect, edge}) end}
+          />
+        </div>
+
+        <div class="p-4 bg-base-200 border-t border-base-300">
+          <div class="text-sm">
+            <span class="font-medium">Nodes:</span> {map_size(@flow.nodes)} |
+            <span class="font-medium">Edges:</span> {map_size(@flow.edges)} |
+            <span class="font-medium">Selected:</span> {MapSet.size(@flow.selected_nodes)}
+          </div>
+          <div class="text-xs text-base-content/60 mt-1">
+            Drag nodes to move | Scroll to zoom | Shift+drag for box selection | Delete to remove
+          </div>
+        </div>
+      </div>
+    </Layouts.app>
+    """
+  end
+
+  @impl true
+  def handle_event("add_node", _params, socket) do
+    node_count = map_size(socket.assigns.flow.nodes)
+    node_id = "node-#{node_count + 1}"
+
+    # Random position offset
+    x = 100 + rem(node_count, 5) * 150
+    y = 100 + div(node_count, 5) * 100
+
+    node = Node.new(
+      node_id,
+      %{x: x, y: y},
+      %{label: "Node #{node_count + 1}"},
+      handles: [
+        Handle.target(:left),
+        Handle.source(:right)
+      ]
+    )
+
+    flow = State.add_node(socket.assigns.flow, node)
+
+    {:noreply, assign(socket, flow: flow)}
+  end
+
+  @impl true
+  def handle_event("reset_flow", _params, socket) do
+    flow = create_demo_flow()
+    {:noreply, assign(socket, flow: flow)}
+  end
+
+  @impl true
+  def handle_event("fit_view", _params, socket) do
+    # This will be handled by the Flow component
+    send_update(LiveFlow.Components.Flow, id: "demo-flow", fit_view: true)
+    {:noreply, socket}
+  end
+
+  @impl true
+  def handle_info({:nodes_change, _changes}, socket) do
+    # Changes are already applied in the Flow component
+    {:noreply, socket}
+  end
+
+  @impl true
+  def handle_info({:edges_change, _changes}, socket) do
+    {:noreply, socket}
+  end
+
+  @impl true
+  def handle_info({:connect, edge}, socket) do
+    IO.inspect(edge, label: "New connection")
+    {:noreply, socket}
+  end
+
+  @impl true
+  def handle_info({:lf_node_click, node_id}, socket) do
+    IO.inspect(node_id, label: "Node clicked")
+    {:noreply, socket}
+  end
+
+  defp create_demo_flow do
+    nodes = [
+      Node.new("start", %{x: 50, y: 150}, %{label: "Start"},
+        type: :default,
+        handles: [Handle.source(:right)]
+      ),
+      Node.new("process-1", %{x: 250, y: 50}, %{label: "Process A"},
+        handles: [Handle.target(:left), Handle.source(:right)]
+      ),
+      Node.new("process-2", %{x: 250, y: 250}, %{label: "Process B"},
+        handles: [Handle.target(:left), Handle.source(:right)]
+      ),
+      Node.new("merge", %{x: 450, y: 150}, %{label: "Merge"},
+        handles: [Handle.target(:left, id: "in-1"), Handle.target(:top, id: "in-2"), Handle.source(:right)]
+      ),
+      Node.new("end", %{x: 650, y: 150}, %{label: "End"},
+        handles: [Handle.target(:left)]
+      )
+    ]
+
+    edges = [
+      Edge.new("e1", "start", "process-1"),
+      Edge.new("e2", "start", "process-2"),
+      Edge.new("e3", "process-1", "merge", target_handle: "in-1"),
+      Edge.new("e4", "process-2", "merge", target_handle: "in-2", type: :smoothstep),
+      Edge.new("e5", "merge", "end", animated: true)
+    ]
+
+    State.new(nodes: nodes, edges: edges)
+  end
+end

@@ -18,6 +18,9 @@ defmodule FlotasWeb.Router do
     pipe_through :browser
 
     get "/", PageController, :home
+
+    # LiveFlow Demo
+    live "/flow-demo", FlowDemoLive
   end
 
   # Other scopes may use custom stacks.

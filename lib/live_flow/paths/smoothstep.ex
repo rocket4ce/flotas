@@ -113,7 +113,7 @@ defmodule LiveFlow.Paths.Smoothstep do
     end
   end
 
-  defp build_smooth_path(points, radius) when length(points) < 3 do
+  defp build_smooth_path(points, _radius) when length(points) < 3 do
     [{x1, y1}, {x2, y2}] = points
     "M #{format(x1)},#{format(y1)} L #{format(x2)},#{format(y2)}"
   end
