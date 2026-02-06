@@ -19,8 +19,9 @@ defmodule FlotasWeb.Router do
 
     get "/", PageController, :home
 
-    # LiveFlow Demo
+    # LiveFlow Demos
     live "/flow-demo", FlowDemoLive
+    live "/flow-forms", FlowFormsLive
   end
 
   # Other scopes may use custom stacks.

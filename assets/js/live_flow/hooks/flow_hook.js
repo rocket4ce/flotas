@@ -267,6 +267,14 @@ export const LiveFlowHook = {
 
     // Node click
     if (nodeEl) {
+      // Allow interaction with form elements inside nodes (no drag, no preventDefault)
+      const isInteractive = target.closest('input, select, textarea, button:not(.lf-node-delete-btn), [contenteditable], .nodrag');
+      if (isInteractive) {
+        const multi = event.shiftKey || event.ctrlKey || event.metaKey;
+        this.selection.selectNode(nodeEl.dataset.nodeId, { multi, toggle: multi });
+        return;
+      }
+
       event.preventDefault();
 
       // Select node
