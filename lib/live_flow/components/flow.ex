@@ -39,6 +39,7 @@ defmodule LiveFlow.Components.Flow do
     * `:minimap` - Show minimap (default: false)
     * `:controls` - Show zoom controls (default: false)
     * `:theme` - LiveFlow theme name (default: nil, uses default theme or inherits from app)
+    * `:cursors` - Enable built-in remote cursor rendering for collaboration (default: false)
   """
 
   use Phoenix.LiveComponent
@@ -63,7 +64,8 @@ defmodule LiveFlow.Components.Flow do
     nodes_connectable: true,
     elements_selectable: true,
     delete_key_code: "Backspace",
-    theme: nil
+    theme: nil,
+    cursors: false
   }
 
   @impl true
@@ -122,6 +124,7 @@ defmodule LiveFlow.Components.Flow do
       phx-hook="LiveFlow"
       phx-target={@myself}
       data-lf-theme={@opts[:theme]}
+      data-cursors={@opts[:cursors]}
       data-min-zoom={@opts.min_zoom}
       data-max-zoom={@opts.max_zoom}
       data-pan-on-drag={@opts.pan_on_drag}
@@ -184,6 +187,9 @@ defmodule LiveFlow.Components.Flow do
 
       <%!-- Minimap --%>
       <.minimap :if={@opts.minimap} flow={@flow} />
+
+      <%!-- Remote cursor overlay (collaboration) --%>
+      <div :if={@opts[:cursors]} id={"#{@id}-cursors"} class="lf-cursor-overlay" phx-update="ignore"></div>
     </div>
     """
   end

@@ -6,6 +6,7 @@ defmodule FlotasWeb.FlowDemoLive do
   use FlotasWeb, :live_view
 
   alias LiveFlow.{State, Node, Edge, Handle}
+  alias LiveFlow.Validation
 
   @impl true
   def mount(_params, _session, socket) do
@@ -189,22 +190,13 @@ defmodule FlotasWeb.FlowDemoLive do
 
   @impl true
   def handle_event("lf:connect_end", params, socket) do
-    source = params["source"]
-    target = params["target"]
+    case Validation.Connection.validate_and_create(socket.assigns.flow, params) do
+      {:ok, edge} ->
+        flow = State.add_edge(socket.assigns.flow, edge)
+        {:noreply, assign(socket, flow: flow)}
 
-    if source && target && source != target do
-      edge_id = "e-#{System.unique_integer([:positive])}"
-
-      edge =
-        Edge.new(edge_id, source, target,
-          source_handle: params["source_handle"],
-          target_handle: params["target_handle"]
-        )
-
-      flow = State.add_edge(socket.assigns.flow, edge)
-      {:noreply, assign(socket, flow: flow)}
-    else
-      {:noreply, socket}
+      {:error, _reason} ->
+        {:noreply, socket}
     end
   end
 

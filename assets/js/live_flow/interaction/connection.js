@@ -44,6 +44,7 @@ export class ConnectionManager {
       handleId,
       handleType,
       handlePosition: handlePosition || 'right',
+      connectType: handleEl.dataset.handleConnectType || null,
       startX: flowX,
       startY: flowY,
       currentX: flowX,
@@ -167,7 +168,8 @@ export class ConnectionManager {
             nodeId: nodeEl.dataset.nodeId,
             handleId: el.dataset.handleId,
             handleType: el.dataset.handleType,
-            handlePosition: el.dataset.handlePosition
+            handlePosition: el.dataset.handlePosition,
+            connectType: el.dataset.handleConnectType || null
           };
         }
       }
@@ -178,26 +180,39 @@ export class ConnectionManager {
   isValidConnection(source, target) {
     if (source.nodeId === target.nodeId) return false;
     if (source.handleType === target.handleType) return false;
+    // Client-side type hint: if both handles have a connect_type, they must match
+    if (source.connectType && target.connectType && source.connectType !== target.connectType) {
+      return false;
+    }
     return true;
+  }
+
+  isTypeCompatible(source, target) {
+    if (!source.connectType || !target.connectType) return true;
+    return source.connectType === target.connectType;
   }
 
   checkHandleHover(event) {
     const target = this.findTargetHandle(event);
     this.clearHandleHighlights();
 
-    if (target && this.isValidConnection(this.connecting, target)) {
+    if (target) {
       const handleEl = this.hook.container.querySelector(
         `[data-node-id="${target.nodeId}"] [data-handle-id="${target.handleId}"]`
       );
       if (handleEl) {
-        handleEl.dataset.connecting = 'true';
+        if (this.isValidConnection(this.connecting, target)) {
+          handleEl.dataset.connecting = 'valid';
+        } else {
+          handleEl.dataset.connecting = 'invalid';
+        }
       }
     }
   }
 
   clearHandleHighlights() {
-    this.hook.container.querySelectorAll('[data-connecting="true"]').forEach(el => {
-      el.dataset.connecting = 'false';
+    this.hook.container.querySelectorAll('[data-connecting]').forEach(el => {
+      delete el.dataset.connecting;
     });
   }
 

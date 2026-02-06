@@ -10,6 +10,7 @@ import { PanZoomManager } from '../interaction/pan_zoom.js';
 import { NodeDragManager } from '../interaction/node_drag.js';
 import { ConnectionManager } from '../interaction/connection.js';
 import { SelectionManager } from '../interaction/selection.js';
+import { CursorManager } from '../interaction/cursor.js';
 
 export const LiveFlowHook = {
   mounted() {
@@ -19,13 +20,14 @@ export const LiveFlowHook = {
       maxZoom: parseFloat(this.el.dataset.maxZoom) || 4.0,
       panOnDrag: this.el.dataset.panOnDrag !== 'false',
       zoomOnScroll: this.el.dataset.zoomOnScroll !== 'false',
-      snapToGrid: this.el.dataset.snapToGrid === 'true',
+      snapToGrid: this.el.hasAttribute('data-snap-to-grid'),
       snapGridX: parseFloat(this.el.dataset.snapGridX) || 15,
       snapGridY: parseFloat(this.el.dataset.snapGridY) || 15,
       nodesDraggable: this.el.dataset.nodesDraggable !== 'false',
       nodesConnectable: this.el.dataset.nodesConnectable !== 'false',
       elementsSelectable: this.el.dataset.elementsSelectable !== 'false',
-      fitViewOnInit: this.el.dataset.fitViewOnInit === 'true'
+      fitViewOnInit: this.el.hasAttribute('data-fit-view-on-init'),
+      cursors: this.el.hasAttribute('data-cursors')
     };
 
     // State
@@ -46,6 +48,11 @@ export const LiveFlowHook = {
     this.nodeDrag = new NodeDragManager(this);
     this.connection = new ConnectionManager(this);
     this.selection = new SelectionManager(this);
+
+    // Initialize cursor manager if collaboration cursors are enabled
+    if (this.config.cursors) {
+      this.cursor = new CursorManager(this);
+    }
 
     // Initialize
     this.measureContainer();
@@ -72,6 +79,18 @@ export const LiveFlowHook = {
       this.applyViewportTransform();
     });
 
+    // Cursor collaboration events
+    this.handleEvent('lf:remote_cursor', (data) => {
+      if (this.cursor) {
+        this.cursor.updateCursor(data.user_id, data.x, data.y, data.color, data.name);
+      }
+    });
+    this.handleEvent('lf:cursor_leave', (data) => {
+      if (this.cursor) {
+        this.cursor.removeCursor(data.user_id);
+      }
+    });
+
     // Measure initial nodes after first render
     requestAnimationFrame(() => {
       this.measureNodes();
@@ -87,6 +106,7 @@ export const LiveFlowHook = {
     this.nodeDrag.destroy();
     this.connection.destroy();
     this.selection.destroy();
+    this.cursor?.destroy();
     this.resizeObserver?.disconnect();
     this.nodeObserver?.disconnect();
     this.nodeResizeObserver?.disconnect();
@@ -345,6 +365,9 @@ export const LiveFlowHook = {
   },
 
   onMouseMove(event) {
+    // Broadcast cursor position for collaboration (runs regardless of interaction mode)
+    this.cursor?.handleMouseMove(event);
+
     switch (this.interactionMode) {
       case 'pan':
         this.panZoom.movePan(event);
@@ -451,6 +474,7 @@ export const LiveFlowHook = {
   applyViewportTransform() {
     const { x, y, zoom } = this.viewport;
     this.viewportEl.style.transform = `translate(${x}px, ${y}px) scale(${zoom})`;
+    this.cursor?.repositionAll();
   },
 
   // ===== Server Communication =====

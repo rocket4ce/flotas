@@ -11,6 +11,7 @@ defmodule LiveFlow.Handle do
     * `:type` - Handle type: `:source` or `:target`
     * `:position` - Position on the node: `:top`, `:bottom`, `:left`, `:right`
     * `:connectable` - Whether this handle accepts connections
+    * `:connect_type` - Optional type constraint atom (e.g., `:data`, `:control`)
     * `:style` - Custom inline styles
     * `:class` - Custom CSS classes
 
@@ -28,6 +29,7 @@ defmodule LiveFlow.Handle do
           type: :source | :target,
           position: :top | :bottom | :left | :right,
           connectable: boolean(),
+          connect_type: atom() | nil,
           style: map(),
           class: String.t() | nil
         }
@@ -35,6 +37,7 @@ defmodule LiveFlow.Handle do
   defstruct [
     :id,
     :class,
+    :connect_type,
     type: :source,
     position: :bottom,
     connectable: true,
@@ -48,6 +51,7 @@ defmodule LiveFlow.Handle do
 
     * `:id` - Handle ID (default: `nil`, will use type as identifier)
     * `:connectable` - Whether connectable (default: `true`)
+    * `:connect_type` - Type constraint atom for validation (default: `nil`)
     * `:style` - Custom inline styles
     * `:class` - Custom CSS classes
 
@@ -66,6 +70,7 @@ defmodule LiveFlow.Handle do
       type: type,
       position: position,
       connectable: Keyword.get(opts, :connectable, true),
+      connect_type: Keyword.get(opts, :connect_type),
       style: Keyword.get(opts, :style, %{}),
       class: Keyword.get(opts, :class)
     }

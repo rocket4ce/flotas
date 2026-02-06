@@ -2,62 +2,33 @@ defmodule FlotasWeb.FlowRealtimeLive do
   @moduledoc """
   Real-time collaborative flow editor demo.
   All connected users share and edit the same flow, with live cursor tracking.
+
+  Uses `LiveFlow.Collaboration` for PubSub messaging, cursor broadcasting,
+  and Presence tracking.
   """
 
   use FlotasWeb, :live_view
 
-  alias LiveFlow.{State, Edge}
+  alias LiveFlow.{State, Validation}
+  alias LiveFlow.Collaboration
+  alias LiveFlow.Collaboration.User
   alias Flotas.FlowRealtimeStore
-  alias FlotasWeb.Presence
-
-  @flow_topic "flow:realtime"
-  @cursor_topic "flow:realtime:cursors"
-  @presence_topic "flow:realtime:presence"
-
-  @colors [
-    "#ef4444",
-    "#f97316",
-    "#f59e0b",
-    "#22c55e",
-    "#14b8a6",
-    "#3b82f6",
-    "#8b5cf6",
-    "#ec4899",
-    "#06b6d4",
-    "#84cc16"
-  ]
 
   @impl true
   def mount(_params, _session, socket) do
     user_id = "user_#{System.unique_integer([:positive])}"
-    user_color = Enum.at(@colors, :erlang.phash2(user_id, length(@colors)))
-    user_name = "User #{:erlang.phash2(user_id, 99) + 1}"
-
-    if connected?(socket) do
-      Phoenix.PubSub.subscribe(Flotas.PubSub, @flow_topic)
-      Phoenix.PubSub.subscribe(Flotas.PubSub, @cursor_topic)
-      Phoenix.PubSub.subscribe(Flotas.PubSub, @presence_topic)
-
-      Presence.track(self(), @presence_topic, user_id, %{
-        name: user_name,
-        color: user_color,
-        joined_at: System.system_time(:second)
-      })
-    end
-
+    user = User.new(user_id)
     flow = FlowRealtimeStore.get_flow()
-    presences = if connected?(socket), do: Presence.list(@presence_topic), else: %{}
 
-    {:ok,
-     assign(socket,
-       page_title: "Realtime Flow",
-       flow: flow,
-       node_types: %{},
-       user_id: user_id,
-       user_name: user_name,
-       user_color: user_color,
-       presences: presences
-     )}
+    socket =
+      socket
+      |> assign(page_title: "Realtime Flow", flow: flow, node_types: %{})
+      |> Collaboration.join("flow:realtime", user,
+        pubsub: Flotas.PubSub,
+        presence: FlotasWeb.Presence
+      )
+
+    {:ok, socket}
   end
 
   @impl true
@@ -83,26 +54,15 @@ defmodule FlotasWeb.FlowRealtimeLive do
             </div>
           </div>
 
-          <div class="flex items-center gap-3 mt-3">
-            <div class="flex items-center gap-2 text-sm font-medium">
-              <div class="w-3 h-3 rounded-full" style={"background: #{@user_color}"}></div>
-              <span>{@user_name} (you)</span>
-            </div>
-            <div class="text-base-content/30">|</div>
-            <div class="flex items-center gap-2">
-              <.presence_badge
-                :for={{id, meta} <- @presences}
-                :if={id != @user_id}
-                meta={meta}
-              />
-            </div>
-            <span class="text-xs text-base-content/50">
-              {map_size(@presences)} online
-            </span>
+          <div class="mt-3">
+            <Collaboration.presence_list
+              presences={@lf_presences}
+              current_user={@lf_user}
+            />
           </div>
         </div>
 
-        <div class="flex-1 relative" id="flow-realtime-wrapper">
+        <div class="flex-1 relative">
           <.live_component
             module={LiveFlow.Components.Flow}
             id="realtime-flow"
@@ -114,19 +74,12 @@ defmodule FlotasWeb.FlowRealtimeLive do
                 background: :dots,
                 fit_view_on_init: true,
                 snap_to_grid: true,
-                snap_grid: {20, 20}
+                snap_grid: {20, 20},
+                cursors: true
               }
             }
             node_types={@node_types}
           />
-          <div
-            id="cursor-overlay"
-            phx-hook="CursorOverlay"
-            phx-update="ignore"
-            data-user-id={@user_id}
-            style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:50;overflow:hidden;"
-          >
-          </div>
         </div>
 
         <div class="p-4 bg-base-200 border-t border-base-300">
@@ -144,34 +97,13 @@ defmodule FlotasWeb.FlowRealtimeLive do
     """
   end
 
-  attr :meta, :map, required: true
-
-  defp presence_badge(assigns) do
-    first_meta = hd(Map.get(assigns.meta, :metas, [%{}]))
-
-    assigns =
-      assigns
-      |> assign(:name, Map.get(first_meta, :name, "?"))
-      |> assign(:color, Map.get(first_meta, :color, "#888"))
-
-    ~H"""
-    <span class="flex items-center gap-1 text-xs">
-      <div class="w-2 h-2 rounded-full" style={"background: #{@color}"}></div>
-      <span>{@name}</span>
-    </span>
-    """
-  end
-
   # Event handlers
 
   @impl true
   def handle_event("reset_flow", _params, socket) do
     flow = FlowRealtimeStore.reset_flow()
 
-    Phoenix.PubSub.broadcast(Flotas.PubSub, @flow_topic, {
-      :flow_reset,
-      socket.assigns.user_id
-    })
+    socket = Collaboration.broadcast_change(socket, {:flow_reset, flow})
 
     {:noreply, assign(socket, flow: flow)}
   end
@@ -186,8 +118,19 @@ defmodule FlotasWeb.FlowRealtimeLive do
   def handle_event("lf:node_change", %{"changes" => changes}, socket) do
     flow =
       Enum.reduce(changes, socket.assigns.flow, fn change, acc ->
-        apply_and_broadcast_node_change(acc, change, socket.assigns.user_id)
+        apply_and_store_node_change(acc, change)
       end)
+
+    # Broadcast position and remove changes (not dimensions — each client measures their own)
+    broadcast_changes =
+      Enum.filter(changes, fn c -> c["type"] in ["position", "remove"] end)
+
+    socket =
+      if broadcast_changes != [] do
+        Collaboration.broadcast_change(socket, {:node_changes, broadcast_changes})
+      else
+        socket
+      end
 
     {:noreply, assign(socket, flow: flow)}
   end
@@ -198,13 +141,7 @@ defmodule FlotasWeb.FlowRealtimeLive do
       Enum.reduce(changes, socket.assigns.flow, fn
         %{"type" => "remove", "id" => id}, acc ->
           FlowRealtimeStore.apply_change({:edge_remove, id})
-
-          Phoenix.PubSub.broadcast(Flotas.PubSub, @flow_topic, {
-            :flow_change,
-            socket.assigns.user_id,
-            {:edge_remove, id}
-          })
-
+          Collaboration.broadcast_change(socket, {:edge_remove, id})
           State.remove_edge(acc, id)
 
         _change, acc ->
@@ -216,30 +153,15 @@ defmodule FlotasWeb.FlowRealtimeLive do
 
   @impl true
   def handle_event("lf:connect_end", params, socket) do
-    source = params["source"]
-    target = params["target"]
+    case Validation.Connection.validate_and_create(socket.assigns.flow, params) do
+      {:ok, edge} ->
+        FlowRealtimeStore.apply_change({:edge_add, edge})
+        socket = Collaboration.broadcast_change(socket, {:edge_add, edge})
+        flow = State.add_edge(socket.assigns.flow, edge)
+        {:noreply, assign(socket, flow: flow)}
 
-    if source && target && source != target do
-      edge_id = "e-#{System.unique_integer([:positive])}"
-
-      edge =
-        Edge.new(edge_id, source, target,
-          source_handle: params["source_handle"],
-          target_handle: params["target_handle"]
-        )
-
-      FlowRealtimeStore.apply_change({:edge_add, edge})
-
-      Phoenix.PubSub.broadcast(Flotas.PubSub, @flow_topic, {
-        :flow_change,
-        socket.assigns.user_id,
-        {:edge_add, edge}
-      })
-
-      flow = State.add_edge(socket.assigns.flow, edge)
-      {:noreply, assign(socket, flow: flow)}
-    else
-      {:noreply, socket}
+      {:error, _reason} ->
+        {:noreply, socket}
     end
   end
 
@@ -271,12 +193,7 @@ defmodule FlotasWeb.FlowRealtimeLive do
 
     if node_ids != [] or edge_ids != [] do
       FlowRealtimeStore.apply_change({:delete_selected, node_ids, edge_ids})
-
-      Phoenix.PubSub.broadcast(Flotas.PubSub, @flow_topic, {
-        :flow_change,
-        socket.assigns.user_id,
-        {:delete_selected, node_ids, edge_ids}
-      })
+      Collaboration.broadcast_change(socket, {:delete_selected, node_ids, edge_ids})
     end
 
     flow = State.delete_selected(socket.assigns.flow)
@@ -285,18 +202,12 @@ defmodule FlotasWeb.FlowRealtimeLive do
 
   @impl true
   def handle_event("lf:cursor_move", %{"x" => x, "y" => y}, socket) do
-    Phoenix.PubSub.broadcast(Flotas.PubSub, @cursor_topic, {
-      :cursor_move,
-      socket.assigns.user_id,
-      %{x: x, y: y, name: socket.assigns.user_name, color: socket.assigns.user_color}
-    })
-
+    socket = Collaboration.broadcast_cursor(socket, x, y)
     {:noreply, socket}
   end
 
   @impl true
   def handle_event("lf:viewport_change", params, socket) do
-    # Viewport is per-user, not broadcast
     flow = State.update_viewport(socket.assigns.flow, params)
     {:noreply, assign(socket, flow: flow)}
   end
@@ -307,123 +218,33 @@ defmodule FlotasWeb.FlowRealtimeLive do
     {:noreply, socket}
   end
 
-  # PubSub handlers
-
+  # PubSub / Presence messages — delegate to Collaboration module
   @impl true
-  def handle_info({:flow_change, sender_id, _change}, socket)
-      when sender_id == socket.assigns.user_id do
+  def handle_info(msg, socket) do
+    case Collaboration.handle_info(msg, socket) do
+      {:ok, socket} ->
+        {:noreply, socket}
+
+      :ignore ->
+        # Handle app-specific messages
+        handle_app_info(msg, socket)
+    end
+  end
+
+  defp handle_app_info({:lf_node_click, _node_id}, socket) do
     {:noreply, socket}
   end
 
-  @impl true
-  def handle_info({:flow_change, _sender_id, change}, socket) do
-    flow = apply_remote_change(socket.assigns.flow, change)
-    {:noreply, assign(socket, flow: flow)}
-  end
-
-  @impl true
-  def handle_info({:flow_reset, sender_id}, socket)
-      when sender_id == socket.assigns.user_id do
+  defp handle_app_info(_msg, socket) do
     {:noreply, socket}
   end
 
-  @impl true
-  def handle_info({:flow_reset, _sender_id}, socket) do
-    flow = FlowRealtimeStore.get_flow()
-    {:noreply, assign(socket, flow: flow)}
-  end
+  # Private helpers
 
-  @impl true
-  def handle_info({:cursor_move, sender_id, _cursor}, socket)
-      when sender_id == socket.assigns.user_id do
-    {:noreply, socket}
-  end
-
-  @impl true
-  def handle_info({:cursor_move, sender_id, cursor}, socket) do
-    socket =
-      push_event(socket, "remote_cursor", %{
-        user_id: sender_id,
-        x: cursor.x,
-        y: cursor.y,
-        name: cursor.name,
-        color: cursor.color
-      })
-
-    {:noreply, socket}
-  end
-
-  # Presence diff
-  @impl true
-  def handle_info(%Phoenix.Socket.Broadcast{event: "presence_diff", payload: diff}, socket) do
-    presences = Presence.list(@presence_topic)
-
-    left_ids = Map.keys(diff.leaves)
-
-    socket =
-      Enum.reduce(left_ids, socket, fn id, acc ->
-        push_event(acc, "cursor_leave", %{user_id: id})
-      end)
-
-    {:noreply, assign(socket, presences: presences)}
-  end
-
-  @impl true
-  def handle_info({:lf_node_click, _node_id}, socket) do
-    {:noreply, socket}
-  end
-
-  # Node change helpers
-
-  defp apply_and_broadcast_node_change(
-         flow,
-         %{"type" => "position", "id" => id, "position" => pos} = change,
-         user_id
-       ) do
+  defp apply_and_store_node_change(flow, %{"type" => "position", "id" => id, "position" => pos} = change) do
     dragging = Map.get(change, "dragging", false)
-
     FlowRealtimeStore.apply_change({:node_position, id, pos, dragging})
 
-    Phoenix.PubSub.broadcast(Flotas.PubSub, @flow_topic, {
-      :flow_change,
-      user_id,
-      {:node_position, id, pos, dragging}
-    })
-
-    apply_node_change(flow, change)
-  end
-
-  defp apply_and_broadcast_node_change(
-         flow,
-         %{"type" => "dimensions", "id" => id} = change,
-         _user_id
-       ) do
-    width = Map.get(change, "width")
-    height = Map.get(change, "height")
-
-    # Update GenServer but don't broadcast (each client measures their own)
-    FlowRealtimeStore.apply_change({:node_dimensions, id, width, height})
-
-    apply_node_change(flow, change)
-  end
-
-  defp apply_and_broadcast_node_change(flow, %{"type" => "remove", "id" => id}, user_id) do
-    FlowRealtimeStore.apply_change({:node_remove, id})
-
-    Phoenix.PubSub.broadcast(Flotas.PubSub, @flow_topic, {
-      :flow_change,
-      user_id,
-      {:node_remove, id}
-    })
-
-    State.remove_node(flow, id)
-  end
-
-  defp apply_and_broadcast_node_change(flow, change, _user_id) do
-    apply_node_change(flow, change)
-  end
-
-  defp apply_node_change(flow, %{"type" => "position", "id" => id, "position" => pos} = change) do
     case Map.get(flow.nodes, id) do
       nil ->
         flow
@@ -432,62 +253,32 @@ defmodule FlotasWeb.FlowRealtimeLive do
         updated = %{
           node
           | position: %{x: pos["x"] / 1, y: pos["y"] / 1},
-            dragging: Map.get(change, "dragging", false)
+            dragging: dragging
         }
 
         %{flow | nodes: Map.put(flow.nodes, id, updated)}
     end
   end
 
-  defp apply_node_change(flow, %{"type" => "dimensions", "id" => id} = change) do
+  defp apply_and_store_node_change(flow, %{"type" => "dimensions", "id" => id} = change) do
+    width = Map.get(change, "width")
+    height = Map.get(change, "height")
+    FlowRealtimeStore.apply_change({:node_dimensions, id, width, height})
+
     case Map.get(flow.nodes, id) do
       nil ->
         flow
 
       node ->
-        updated = %{
-          node
-          | width: Map.get(change, "width"),
-            height: Map.get(change, "height"),
-            measured: true
-        }
-
+        updated = %{node | width: width, height: height, measured: true}
         %{flow | nodes: Map.put(flow.nodes, id, updated)}
     end
   end
 
-  defp apply_node_change(flow, _change), do: flow
-
-  # Remote change application
-
-  defp apply_remote_change(flow, {:node_position, id, pos, dragging}) do
-    case Map.get(flow.nodes, id) do
-      nil ->
-        flow
-
-      node ->
-        updated = %{node | position: %{x: pos["x"] / 1, y: pos["y"] / 1}, dragging: dragging}
-        %{flow | nodes: Map.put(flow.nodes, id, updated)}
-    end
-  end
-
-  defp apply_remote_change(flow, {:node_remove, id}) do
+  defp apply_and_store_node_change(flow, %{"type" => "remove", "id" => id}) do
+    FlowRealtimeStore.apply_change({:node_remove, id})
     State.remove_node(flow, id)
   end
 
-  defp apply_remote_change(flow, {:edge_add, edge}) do
-    State.add_edge(flow, edge)
-  end
-
-  defp apply_remote_change(flow, {:edge_remove, id}) do
-    State.remove_edge(flow, id)
-  end
-
-  defp apply_remote_change(flow, {:delete_selected, node_ids, edge_ids}) do
-    flow
-    |> State.remove_nodes(node_ids)
-    |> State.remove_edges(edge_ids)
-  end
-
-  defp apply_remote_change(flow, _unknown), do: flow
+  defp apply_and_store_node_change(flow, _change), do: flow
 end

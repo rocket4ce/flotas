@@ -332,9 +332,15 @@
   background: var(--lf-handle-hover-bg);
 }
 
-.lf-handle[data-connecting="true"] {
+.lf-handle[data-connecting="valid"] {
   background: var(--lf-handle-hover-bg);
   transform: scale(1.3);
+}
+
+.lf-handle[data-connecting="invalid"] {
+  background: var(--lf-delete-hover-color, #dc2626);
+  transform: scale(1.3);
+  border-color: var(--lf-delete-hover-color, #dc2626);
 }
 
 /* Handle positions */
@@ -363,16 +369,16 @@
 }
 
 .lf-handle[data-handle-position="top"]:hover,
-.lf-handle[data-handle-position="top"][data-connecting="true"],
+.lf-handle[data-handle-position="top"][data-connecting],
 .lf-handle[data-handle-position="bottom"]:hover,
-.lf-handle[data-handle-position="bottom"][data-connecting="true"] {
+.lf-handle[data-handle-position="bottom"][data-connecting] {
   transform: translateX(-50%) scale(1.3);
 }
 
 .lf-handle[data-handle-position="left"]:hover,
-.lf-handle[data-handle-position="left"][data-connecting="true"],
+.lf-handle[data-handle-position="left"][data-connecting],
 .lf-handle[data-handle-position="right"]:hover,
-.lf-handle[data-handle-position="right"][data-connecting="true"] {
+.lf-handle[data-handle-position="right"][data-connecting] {
   transform: translateY(-50%) scale(1.3);
 }
 
@@ -947,4 +953,35 @@
   to {
     stroke-dashoffset: -24;
   }
+}
+
+/* ===== Remote Cursor Overlay (Collaboration) ===== */
+
+.lf-cursor-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+  overflow: hidden;
+}
+
+.lf-remote-cursor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  transition: transform 0.1s ease-out;
+  z-index: 51;
+}
+
+.lf-remote-cursor-label {
+  position: absolute;
+  left: 16px;
+  top: 12px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  color: white;
+  white-space: nowrap;
+  font-weight: 500;
 }
