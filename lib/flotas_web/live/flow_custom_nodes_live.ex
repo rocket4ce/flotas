@@ -77,10 +77,10 @@ defmodule FlotasWeb.FlowCustomNodesLive do
               class="hidden"
               phx-hook="FileImport"
             />
-            <button class="btn btn-sm btn-outline" phx-click="export_svg">
+            <button class="btn btn-sm btn-outline" phx-click={JS.dispatch("lf:export-svg", to: "#custom-nodes-flow")}>
               SVG
             </button>
-            <button class="btn btn-sm btn-outline" phx-click="export_png">
+            <button class="btn btn-sm btn-outline" phx-click={JS.dispatch("lf:export-png", to: "#custom-nodes-flow")}>
               PNG
             </button>
             <div class="divider divider-horizontal mx-1"></div>

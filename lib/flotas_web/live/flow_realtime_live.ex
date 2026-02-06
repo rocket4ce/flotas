@@ -67,10 +67,10 @@ defmodule FlotasWeb.FlowRealtimeLive do
                 class="hidden"
                 phx-hook="FileImport"
               />
-              <button class="btn btn-sm btn-outline" phx-click="export_svg">
+              <button class="btn btn-sm btn-outline" phx-click={JS.dispatch("lf:export-svg", to: "#realtime-flow")}>
                 SVG
               </button>
-              <button class="btn btn-sm btn-outline" phx-click="export_png">
+              <button class="btn btn-sm btn-outline" phx-click={JS.dispatch("lf:export-png", to: "#realtime-flow")}>
                 PNG
               </button>
             </div>
