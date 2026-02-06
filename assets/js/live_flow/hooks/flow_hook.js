@@ -51,11 +51,16 @@ export const LiveFlowHook = {
     this.measureContainer();
     this.setupEventListeners();
     this.setupResizeObserver();
+    this.setupNodeObserver();
 
-    // Fit view on init if configured
-    if (this.config.fitViewOnInit) {
-      requestAnimationFrame(() => this.panZoom.fitView());
-    }
+    // Measure initial nodes after first render
+    requestAnimationFrame(() => {
+      this.measureNodes();
+      // Fit view on init if configured
+      if (this.config.fitViewOnInit) {
+        requestAnimationFrame(() => this.panZoom.fitView());
+      }
+    });
   },
 
   destroyed() {
@@ -64,12 +69,16 @@ export const LiveFlowHook = {
     this.connection.destroy();
     this.selection.destroy();
     this.resizeObserver?.disconnect();
+    this.nodeObserver?.disconnect();
+    this.nodeResizeObserver?.disconnect();
     this.removeEventListeners();
   },
 
   updated() {
     // Re-measure container on updates
     this.measureContainer();
+    // Measure any new or changed nodes
+    requestAnimationFrame(() => this.measureNodes());
   },
 
   // ===== Event Listeners Setup =====
@@ -127,6 +136,90 @@ export const LiveFlowHook = {
       left: rect.left,
       top: rect.top
     };
+  },
+
+  /**
+   * Measure all node dimensions and send changes to server.
+   * Only measures .lf-node elements (not handles or other children).
+   */
+  measureNodes() {
+    const nodeEls = this.nodeLayer?.querySelectorAll('.lf-node[data-node-id]');
+    if (!nodeEls) return;
+
+    const changes = [];
+    if (!this._measuredNodes) this._measuredNodes = new Map();
+
+    nodeEls.forEach(el => {
+      const nodeId = el.dataset.nodeId;
+      const w = el.offsetWidth;
+      const h = el.offsetHeight;
+      if (w === 0 && h === 0) return;
+
+      const prev = this._measuredNodes.get(nodeId);
+      if (!prev || prev.w !== w || prev.h !== h) {
+        this._measuredNodes.set(nodeId, { w, h });
+        changes.push({ type: 'dimensions', id: nodeId, width: w, height: h });
+      }
+    });
+
+    if (changes.length > 0) {
+      this.pushNodeChange(changes);
+    }
+
+    // Observe new nodes for resize
+    if (this.nodeResizeObserver) {
+      nodeEls.forEach(el => {
+        if (!el._lfObserved) {
+          this.nodeResizeObserver.observe(el);
+          el._lfObserved = true;
+        }
+      });
+    }
+  },
+
+  /**
+   * Set up observers to detect new/resized nodes
+   */
+  setupNodeObserver() {
+    this._measuredNodes = new Map();
+
+    // ResizeObserver for individual node elements
+    this.nodeResizeObserver = new ResizeObserver(entries => {
+      const changes = [];
+      for (const entry of entries) {
+        const el = entry.target;
+        if (!el.classList.contains('lf-node')) continue;
+        const nodeId = el.dataset?.nodeId;
+        if (!nodeId) continue;
+
+        const w = el.offsetWidth;
+        const h = el.offsetHeight;
+        if (w === 0 && h === 0) continue;
+
+        const prev = this._measuredNodes.get(nodeId);
+        if (!prev || prev.w !== w || prev.h !== h) {
+          this._measuredNodes.set(nodeId, { w, h });
+          changes.push({ type: 'dimensions', id: nodeId, width: w, height: h });
+        }
+      }
+      if (changes.length > 0) {
+        this.pushNodeChange(changes);
+      }
+    });
+
+    // MutationObserver to detect new nodes added to the DOM (debounced)
+    this._measureTimer = null;
+    this.nodeObserver = new MutationObserver(() => {
+      if (this._measureTimer) return;
+      this._measureTimer = requestAnimationFrame(() => {
+        this._measureTimer = null;
+        this.measureNodes();
+      });
+    });
+
+    if (this.nodeLayer) {
+      this.nodeObserver.observe(this.nodeLayer, { childList: true });
+    }
   },
 
   // ===== Event Handlers =====
