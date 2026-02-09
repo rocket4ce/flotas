@@ -47,6 +47,10 @@ export class NodeDragManager {
     });
 
     if (this.draggingNodes.size > 0) {
+      // Initialize helper lines if enabled
+      if (this.hook.helperLines) {
+        this.hook.helperLines.startDrag(new Set(this.draggingNodes.keys()));
+      }
       this.pushDragStart();
       return true;
     }
@@ -60,13 +64,12 @@ export class NodeDragManager {
     if (this.draggingNodes.size === 0) return;
 
     const [flowX, flowY] = this.hook.coords.eventToFlow(event);
-    const changes = [];
 
-    this.draggingNodes.forEach((drag, nodeId) => {
+    // Pass 1: compute tentative positions (with grid snap if enabled)
+    this.draggingNodes.forEach((drag) => {
       let dx = flowX - drag.startMouseX;
       let dy = flowY - drag.startMouseY;
 
-      // Snap to grid
       if (this.hook.config.snapToGrid) {
         const [snapX, snapY] = this.hook.coords.snapToGrid(
           drag.startPosX + dx,
@@ -78,10 +81,28 @@ export class NodeDragManager {
         dy = snapY - drag.startPosY;
       }
 
-      const newX = drag.startPosX + dx;
-      const newY = drag.startPosY + dy;
+      drag._tentativeX = drag.startPosX + dx;
+      drag._tentativeY = drag.startPosY + dy;
+    });
 
-      // Optimistic UI update
+    // Pass 2: apply tentative positions + compute helper line snap
+    let snapDx = 0, snapDy = 0;
+    if (this.hook.helperLines) {
+      this.draggingNodes.forEach((drag) => {
+        drag.element.style.left = `${drag._tentativeX}px`;
+        drag.element.style.top = `${drag._tentativeY}px`;
+      });
+      const result = this.hook.helperLines.computeGuides(this.draggingNodes);
+      snapDx = result.snapDx;
+      snapDy = result.snapDy;
+    }
+
+    // Pass 3: apply final positions (with guide snap correction)
+    const changes = [];
+    this.draggingNodes.forEach((drag, nodeId) => {
+      const newX = drag._tentativeX + snapDx;
+      const newY = drag._tentativeY + snapDy;
+
       drag.element.style.left = `${newX}px`;
       drag.element.style.top = `${newY}px`;
 
@@ -120,6 +141,11 @@ export class NodeDragManager {
     });
 
     this.draggingNodes.clear();
+
+    // Clean up helper lines
+    if (this.hook.helperLines) {
+      this.hook.helperLines.endDrag();
+    }
 
     // Final position push
     this.hook.pushNodeChange(changes);

@@ -119,7 +119,8 @@ defmodule FlotasWeb.FlowCustomNodesLive do
                 fit_view_on_init: true,
                 snap_to_grid: true,
                 snap_grid: {20, 20},
-                theme: @lf_theme
+                theme: @lf_theme,
+                helper_lines: true
               }
             }
             node_types={@node_types}

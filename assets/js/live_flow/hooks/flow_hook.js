@@ -11,6 +11,7 @@ import { NodeDragManager } from '../interaction/node_drag.js';
 import { ConnectionManager } from '../interaction/connection.js';
 import { SelectionManager } from '../interaction/selection.js';
 import { CursorManager } from '../interaction/cursor.js';
+import { HelperLinesManager } from '../interaction/helper_lines.js';
 import { exportSVG, exportPNG, downloadString, downloadBlob } from '../utils/export.js';
 import { getLayoutedElements } from '../utils/layout.js';
 
@@ -29,7 +30,8 @@ export const LiveFlowHook = {
       nodesConnectable: this.el.dataset.nodesConnectable !== 'false',
       elementsSelectable: this.el.dataset.elementsSelectable !== 'false',
       fitViewOnInit: this.el.hasAttribute('data-fit-view-on-init'),
-      cursors: this.el.hasAttribute('data-cursors')
+      cursors: this.el.hasAttribute('data-cursors'),
+      helperLines: this.el.hasAttribute('data-helper-lines')
     };
 
     // State
@@ -54,6 +56,11 @@ export const LiveFlowHook = {
     // Initialize cursor manager if collaboration cursors are enabled
     if (this.config.cursors) {
       this.cursor = new CursorManager(this);
+    }
+
+    // Initialize helper lines manager if enabled
+    if (this.config.helperLines) {
+      this.helperLines = new HelperLinesManager(this);
     }
 
     // Initialize
@@ -155,6 +162,7 @@ export const LiveFlowHook = {
     this.connection.destroy();
     this.selection.destroy();
     this.cursor?.destroy();
+    this.helperLines?.destroy();
     this.resizeObserver?.disconnect();
     this.nodeObserver?.disconnect();
     this.nodeResizeObserver?.disconnect();

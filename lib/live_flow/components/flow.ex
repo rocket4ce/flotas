@@ -41,6 +41,7 @@ defmodule LiveFlow.Components.Flow do
     * `:controls` - Show zoom controls (default: false)
     * `:theme` - LiveFlow theme name (default: nil, uses default theme or inherits from app)
     * `:cursors` - Enable built-in remote cursor rendering for collaboration (default: false)
+    * `:helper_lines` - Show alignment guide lines when dragging nodes (default: false)
   """
 
   use Phoenix.LiveComponent
@@ -66,7 +67,8 @@ defmodule LiveFlow.Components.Flow do
     elements_selectable: true,
     delete_key_code: "Backspace",
     theme: nil,
-    cursors: false
+    cursors: false,
+    helper_lines: false
   }
 
   @impl true
@@ -152,6 +154,7 @@ defmodule LiveFlow.Components.Flow do
       data-nodes-connectable={@opts.nodes_connectable}
       data-elements-selectable={@opts.elements_selectable}
       data-fit-view-on-init={@opts.fit_view_on_init}
+      data-helper-lines={@opts.helper_lines}
     >
       <%!-- Background layer --%>
       <.background :if={@opts.background} pattern={@opts.background} viewport={@flow.viewport} />

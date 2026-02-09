@@ -41,6 +41,9 @@
     --lf-selection-bg: rgba(59, 130, 246, 0.08);
     --lf-selection-border: rgba(59, 130, 246, 0.9);
 
+    /* Helper Lines */
+    --lf-helper-line-color: #3b82f6;
+
     /* Minimap */
     --lf-minimap-bg: rgba(255, 255, 255, 0.9);
     --lf-minimap-border: #e2e2e2;
@@ -94,6 +97,7 @@
     --lf-delete-hover-bg: #7f1d1d;
     --lf-delete-hover-color: #fca5a5;
     --lf-delete-hover-border: #dc2626;
+    --lf-helper-line-color: #60a5fa;
   }
 }
 
@@ -981,6 +985,26 @@
   to {
     stroke-dashoffset: -24;
   }
+}
+
+/* ===== Helper Lines (Alignment Guides) ===== */
+
+.lf-helper-lines-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 2;
+}
+
+.lf-helper-line {
+  stroke: var(--lf-helper-line-color, #3b82f6);
+  stroke-dasharray: 4 3;
+  pointer-events: none;
+  opacity: 0.8;
 }
 
 /* ===== Remote Cursor Overlay (Collaboration) ===== */
