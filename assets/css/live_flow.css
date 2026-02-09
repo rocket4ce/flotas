@@ -1142,6 +1142,45 @@
   color: var(--lf-text-primary, #1a1a1a);
 }
 
+/* ===== Layout Animation (auto-layout transitions) ===== */
+
+.lf-node[data-layout-animating="true"] {
+  transition: left 0.4s cubic-bezier(0.4, 0, 0.2, 1),
+              top 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ===== Edge Insert "+" Button ===== */
+
+.lf-edge-insert-wrapper {
+  overflow: visible;
+}
+
+.lf-edge-insert-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--lf-node-bg, white);
+  border: 2px solid var(--lf-edge-stroke);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.2s, background 0.15s, border-color 0.15s;
+  color: var(--lf-edge-stroke);
+  pointer-events: all;
+}
+
+.lf-edge-group:hover .lf-edge-insert-btn {
+  opacity: 1;
+}
+
+.lf-edge-insert-btn:hover {
+  background: var(--lf-node-selected-border, #3b82f6);
+  border-color: var(--lf-node-selected-border, #3b82f6);
+  color: white;
+}
+
 /* ===== Touch/Mobile Optimizations ===== */
 
 @media (pointer: coarse) {

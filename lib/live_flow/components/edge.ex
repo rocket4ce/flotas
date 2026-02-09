@@ -97,6 +97,32 @@ defmodule LiveFlow.Components.Edge do
           {@edge.label}
         </div>
       </foreignObject>
+      <%!-- Insert "+" button on edge midpoint (only when edge.data[:insertable] is true) --%>
+      <foreignObject
+        :if={Map.get(@edge.data || %{}, :insertable, false) and not @edge.selected}
+        x={@label_x - 12}
+        y={@label_y - 12}
+        width="24"
+        height="24"
+        class="lf-edge-insert-wrapper"
+      >
+        <div class="lf-edge-insert-btn" data-edge-id={@edge.id}>
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="12"
+            height="12"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="3"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
+          </svg>
+        </div>
+      </foreignObject>
       <%!-- Delete button when selected --%>
       <foreignObject
         :if={@edge.selected and @edge.deletable}

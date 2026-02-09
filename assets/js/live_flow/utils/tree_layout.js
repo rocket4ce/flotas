@@ -80,20 +80,43 @@ export function treeLayout(nodes, edges, options = {}) {
     node._subtreeH = node.h + levelSpacing + maxChildH;
   }
 
+  // Compute subtree sizes for all roots
+  roots.forEach(rootId => computeSubtreeSize(rootId));
+
+  // Compute max height per depth level (so all nodes at same level align)
+  const maxHeightAtDepth = new Map();
+  function collectDepths(id, depth) {
+    const node = nodeMap.get(id);
+    node._depth = depth;
+    const prev = maxHeightAtDepth.get(depth) || 0;
+    maxHeightAtDepth.set(depth, Math.max(prev, node.h));
+    (childrenOf.get(id) || []).forEach(kid => collectDepths(kid, depth + 1));
+  }
+  roots.forEach(rootId => collectDepths(rootId, 0));
+
+  // Compute cumulative Y offset per level
+  const levelY = new Map();
+  let accY = 0;
+  const maxDepth = Math.max(...maxHeightAtDepth.keys());
+  for (let d = 0; d <= maxDepth; d++) {
+    levelY.set(d, accY);
+    accY += (maxHeightAtDepth.get(d) || 0) + levelSpacing;
+  }
+
   // Pre-order: assign positions
-  function assignPositions(id, offsetX, depth) {
+  function assignPositions(id, offsetX) {
     const node = nodeMap.get(id);
     const kids = childrenOf.get(id) || [];
 
     // Center this node within its subtree width
     node._x = offsetX + (node._subtreeW - node.w) / 2;
-    node._y = depth * (levelSpacing + node.h);
+    node._y = levelY.get(node._depth);
 
     // Place children starting from offsetX
     let childX = offsetX;
     kids.forEach(kid => {
       const kidNode = nodeMap.get(kid);
-      assignPositions(kid, childX, depth + 1);
+      assignPositions(kid, childX);
       childX += kidNode._subtreeW + nodeSpacing;
     });
   }
@@ -101,8 +124,7 @@ export function treeLayout(nodes, edges, options = {}) {
   // Layout each root side by side
   let rootX = 0;
   roots.forEach(rootId => {
-    computeSubtreeSize(rootId);
-    assignPositions(rootId, rootX, 0);
+    assignPositions(rootId, rootX);
     rootX += nodeMap.get(rootId)._subtreeW + nodeSpacing * 2;
   });
 

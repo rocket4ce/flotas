@@ -138,6 +138,31 @@ export const LiveFlowHook = {
       }).catch(err => console.error('Auto-layout failed:', err));
     });
 
+    // Tree layout (pure JS, no ELK)
+    this.handleEvent('lf:tree_layout_data', async (data) => {
+      const { treeLayout } = await import('../utils/tree_layout.js');
+      const positioned = treeLayout(data.nodes, data.edges, data.options);
+
+      // Enable CSS transitions on all nodes
+      const nodeEls = this.nodeLayer?.querySelectorAll('.lf-node[data-node-id]');
+      nodeEls?.forEach(el => el.dataset.layoutAnimating = 'true');
+
+      // Push new positions
+      const changes = positioned.map(n => ({
+        type: 'position',
+        id: n.id,
+        position: { x: n.x, y: n.y },
+        dragging: false,
+      }));
+      this.pushNodeChange(changes);
+
+      // Remove animation flag after transition, then fit view
+      setTimeout(() => {
+        nodeEls?.forEach(el => delete el.dataset.layoutAnimating);
+        this.panZoom.fitView(0.1, 300);
+      }, 450);
+    });
+
     // Listen for DOM events dispatched via JS.dispatch (stays in user gesture context)
     this.el.addEventListener('lf:export-svg', () => window.LiveFlowExport.exportSVG());
     this.el.addEventListener('lf:export-png', () => window.LiveFlowExport.exportPNG());
@@ -385,6 +410,15 @@ export const LiveFlowHook = {
       if (this.nodeDrag.startDrag(nodeEl.dataset.nodeId, event)) {
         this.interactionMode = 'drag';
       }
+      return;
+    }
+
+    // Edge insert "+" button click
+    const insertBtn = target.closest('.lf-edge-insert-btn');
+    if (insertBtn) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.pushEvent('lf:insert_on_edge', { edge_id: insertBtn.dataset.edgeId });
       return;
     }
 
