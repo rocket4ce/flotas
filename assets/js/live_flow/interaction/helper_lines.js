@@ -102,7 +102,7 @@ export class HelperLinesManager {
       for (const dEdge of dragHEdges) {
         for (const refVal of refHVals) {
           const dist = Math.abs(dEdge.value - refVal);
-          if (dist < THRESHOLD) {
+          if (dist <= THRESHOLD) {
             hGuides.push({
               y: refVal,
               fromX: Math.min(dragLeft, ref.left),
@@ -120,7 +120,7 @@ export class HelperLinesManager {
       for (const dEdge of dragVEdges) {
         for (const refVal of refVVals) {
           const dist = Math.abs(dEdge.value - refVal);
-          if (dist < THRESHOLD) {
+          if (dist <= THRESHOLD) {
             vGuides.push({
               x: refVal,
               fromY: Math.min(dragTop, ref.top),
