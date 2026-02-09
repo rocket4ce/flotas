@@ -355,6 +355,13 @@ defmodule FlotasWeb.FlowRealtimeLive do
     end
   end
 
+  @impl true
+  def handle_event("lf:request_layout", params, socket) do
+    history = History.push(socket.assigns.history, socket.assigns.flow)
+    data = Layout.prepare_layout_data(socket.assigns.flow, params)
+    {:noreply, socket |> assign(history: history) |> push_event("lf:layout_data", data)}
+  end
+
   # Catch-all for other lf: events
   @impl true
   def handle_event("lf:" <> _event, _params, socket) do
