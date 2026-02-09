@@ -1223,3 +1223,25 @@
     font-size: 13px;
   }
 }
+
+/* ===== Shape Nodes ===== */
+
+.lf-node.shape-node,
+.lf-node.shape-node:hover,
+.lf-node.shape-node[data-selected="true"],
+.lf-node.shape-node.lf-node-selected {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+.lf-node.shape-node .lf-node-content {
+  padding: 0;
+  min-width: auto;
+}
+
+.lf-node.shape-node .lf-node-delete-btn {
+  top: -6px;
+  right: -6px;
+}
