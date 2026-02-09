@@ -81,8 +81,8 @@ defmodule LiveFlow.Layout do
       edges: edges,
       options: %{
         direction: Map.get(opts, "direction", "TB"),
-        nodeSpacing: 40,
-        levelSpacing: 100
+        nodeSpacing: 80,
+        levelSpacing: 120
       }
     }
   end

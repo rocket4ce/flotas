@@ -327,7 +327,7 @@ defmodule FlotasWeb.FlowDynamicLayoutLive do
 
     {:noreply,
      socket
-     |> assign(flow: flow, history: History.new(), clipboard: Clipboard.new())
+     |> assign(flow: flow, history: History.new(), clipboard: Clipboard.new(), auto_layout_pending: true)
      |> trigger_auto_layout()}
   end
 
@@ -350,16 +350,24 @@ defmodule FlotasWeb.FlowDynamicLayoutLive do
         apply_node_change(acc, change)
       end)
 
-    # Auto-layout after initial measurement
     socket = assign(socket, flow: flow, history: history)
 
+    has_dimension_changes = Enum.any?(changes, &(&1["type"] == "dimensions"))
+
     socket =
-      if socket.assigns.auto_layout_pending and has_measured_nodes?(flow) do
-        socket
-        |> assign(auto_layout_pending: false)
-        |> trigger_auto_layout()
-      else
-        socket
+      cond do
+        # First measurement after mount/reset — always layout
+        socket.assigns.auto_layout_pending and has_measured_nodes?(flow) ->
+          socket
+          |> assign(auto_layout_pending: false)
+          |> trigger_auto_layout()
+
+        # New dimensions arrived (e.g. newly added node measured) — re-layout with correct sizes
+        has_dimension_changes and socket.assigns.auto_layout ->
+          trigger_auto_layout(socket)
+
+        true ->
+          socket
       end
 
     {:noreply, socket}
