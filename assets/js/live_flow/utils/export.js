@@ -107,6 +107,7 @@ function calculateBounds(container) {
 
 /**
  * Collects edge label data from foreignObject elements before stripping them.
+ * Captures full styling for native SVG rendering (background, border, font).
  */
 function getEdgeLabelData(edgeSvg) {
   const labels = [];
@@ -122,15 +123,22 @@ function getEdgeLabelData(edgeSvg) {
     const w = parseFloat(fo.getAttribute('width')) || 100;
     const h = parseFloat(fo.getAttribute('height')) || 20;
     const text = labelEl.textContent.trim();
-    const labelStyle = getComputedStyle(labelEl);
+    const ls = getComputedStyle(labelEl);
 
     labels.push({
       x: x + w / 2,
       y: y + h / 2,
+      foW: w,
+      foH: h,
       text,
-      color: labelStyle.color || '#666666',
-      fontSize: labelStyle.fontSize || '12px',
-      fontFamily: labelStyle.fontFamily || 'sans-serif',
+      color: ls.color || '#666666',
+      fontSize: ls.fontSize || '12px',
+      fontFamily: ls.fontFamily || 'sans-serif',
+      fontWeight: ls.fontWeight || '400',
+      bg: ls.backgroundColor,
+      border: ls.border,
+      borderRadius: parseFloat(ls.borderRadius) || 4,
+      padding: ls.padding,
     });
   });
 
@@ -210,7 +218,7 @@ function createBaseSvg(container, bounds, { nativeModeForPng = false } = {}) {
             const ls = getComputedStyle(origLabel);
             clonedLabel.style.cssText = `
               display: flex; justify-content: center; align-items: center;
-              font-size: ${ls.fontSize}; font-weight: ${ls.fontWeight};
+              font-family: ${ls.fontFamily}; font-size: ${ls.fontSize}; font-weight: ${ls.fontWeight};
               color: ${ls.color}; background: ${ls.backgroundColor};
               padding: ${ls.padding}; border-radius: ${ls.borderRadius};
               border: ${ls.border}; box-shadow: ${ls.boxShadow};
@@ -225,9 +233,36 @@ function createBaseSvg(container, bounds, { nativeModeForPng = false } = {}) {
     }
   }
 
-  // Add native SVG text elements for edge labels in PNG mode
+  // Add native SVG elements for edge labels in PNG mode (with background)
   if (nativeModeForPng) {
     edgeLabels.forEach(label => {
+      const g = document.createElementNS(svgNs, 'g');
+
+      // Estimate text width from character count and font size
+      const charWidth = parseFloat(label.fontSize) * 0.6;
+      const textW = label.text.length * charWidth;
+      const padH = 8, padV = 2;
+      const rectW = textW + padH * 2;
+      const rectH = parseFloat(label.fontSize) + padV * 2 + 4;
+
+      // Background rect
+      const bg = label.bg && label.bg !== 'rgba(0, 0, 0, 0)' ? label.bg : '#ffffff';
+      const rect = document.createElementNS(svgNs, 'rect');
+      rect.setAttribute('x', label.x - rectW / 2);
+      rect.setAttribute('y', label.y - rectH / 2);
+      rect.setAttribute('width', rectW);
+      rect.setAttribute('height', rectH);
+      rect.setAttribute('fill', bg);
+      rect.setAttribute('rx', label.borderRadius);
+      rect.setAttribute('ry', label.borderRadius);
+      const borderColor = parseBorderColor(label.border);
+      if (borderColor) {
+        rect.setAttribute('stroke', borderColor);
+        rect.setAttribute('stroke-width', parseBorderWidth(label.border) || '1');
+      }
+      g.appendChild(rect);
+
+      // Text
       const text = document.createElementNS(svgNs, 'text');
       text.setAttribute('x', label.x);
       text.setAttribute('y', label.y);
@@ -236,8 +271,11 @@ function createBaseSvg(container, bounds, { nativeModeForPng = false } = {}) {
       text.setAttribute('fill', label.color);
       text.setAttribute('font-size', label.fontSize);
       text.setAttribute('font-family', label.fontFamily);
+      text.setAttribute('font-weight', label.fontWeight);
       text.textContent = label.text;
-      svg.appendChild(text);
+      g.appendChild(text);
+
+      svg.appendChild(g);
     });
   }
 
@@ -289,42 +327,176 @@ export function exportSVG(container) {
 }
 
 /**
- * Creates a pure-SVG representation of nodes (no foreignObject).
- * This avoids canvas taint issues when rendering to PNG.
+ * Captures text blocks and background rects from a node's DOM for native SVG rendering.
+ * All positions are in CSS-pixel space (unscaled), accounting for viewport zoom.
  */
-function buildNativeSvgNodes(svg, nodes) {
-  const svgNs = 'http://www.w3.org/2000/svg';
+function getNodeVisualData(nodeEl) {
+  const content = nodeEl.querySelector('.lf-node-content');
+  if (!content) return { textBlocks: [], bgRects: [] };
 
-  nodes.forEach(node => {
+  const nodeRect = nodeEl.getBoundingClientRect();
+  const zoom = nodeRect.width / (nodeEl.offsetWidth || 1);
+  const textBlocks = [];
+  const bgRects = [];
+
+  // Capture colored background elements (headers, status dots, border-tops)
+  const allEls = content.querySelectorAll('*');
+  allEls.forEach(el => {
+    const style = getComputedStyle(el);
+    const bg = style.backgroundColor;
+    if (bg && bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent') {
+      const elRect = el.getBoundingClientRect();
+      if (elRect.width > 0 && elRect.height > 0) {
+        bgRects.push({
+          x: (elRect.left - nodeRect.left) / zoom,
+          y: (elRect.top - nodeRect.top) / zoom,
+          w: elRect.width / zoom,
+          h: elRect.height / zoom,
+          bg,
+          borderRadius: parseFloat(style.borderRadius) || 0,
+        });
+      }
+    }
+    // Capture visible border-top (like card node colored borders)
+    const btWidth = parseFloat(style.borderTopWidth);
+    if (btWidth >= 2 && style.borderTopColor && style.borderTopColor !== 'rgba(0, 0, 0, 0)') {
+      const elRect = el.getBoundingClientRect();
+      bgRects.push({
+        x: (elRect.left - nodeRect.left) / zoom,
+        y: (elRect.top - nodeRect.top) / zoom,
+        w: elRect.width / zoom,
+        h: btWidth,
+        bg: style.borderTopColor,
+        borderRadius: 0,
+      });
+    }
+  });
+
+  // Walk text nodes and capture their rendered positions + styles
+  const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT, null);
+  let textNode;
+  while ((textNode = walker.nextNode())) {
+    const text = textNode.textContent.trim();
+    if (!text) continue;
+
+    const parent = textNode.parentElement;
+    if (!parent) continue;
+
+    const range = document.createRange();
+    range.selectNodeContents(textNode);
+    const clientRects = range.getClientRects();
+    if (clientRects.length === 0) continue;
+
+    const style = getComputedStyle(parent);
+    const isHidden = style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0';
+    if (isHidden) continue;
+
+    for (const cr of clientRects) {
+      if (cr.width === 0 || cr.height === 0) continue;
+      const lineText = text.length <= 60 ? text : text.substring(0, 57) + '...';
+      textBlocks.push({
+        text: lineText,
+        x: (cr.left - nodeRect.left) / zoom,
+        y: (cr.top - nodeRect.top) / zoom + cr.height / zoom * 0.75,
+        w: cr.width / zoom,
+        fontSize: style.fontSize,
+        fontWeight: style.fontWeight,
+        fontFamily: style.fontFamily,
+        color: style.color,
+        textAlign: style.textAlign,
+      });
+      break;
+    }
+  }
+
+  return { textBlocks, bgRects };
+}
+
+/**
+ * Creates a pure-SVG representation of nodes (no foreignObject).
+ * Walks the DOM to capture text positions, colors, and backgrounds.
+ */
+function buildNativeSvgNodes(svg, nodes, container) {
+  const svgNs = 'http://www.w3.org/2000/svg';
+  const viewport = container.querySelector('.lf-viewport');
+  if (!viewport) return;
+  const nodeLayer = viewport.querySelector('[data-node-layer]');
+  if (!nodeLayer) return;
+
+  const nodeEls = nodeLayer.querySelectorAll('.lf-node');
+
+  nodeEls.forEach(nodeEl => {
+    const x = parseFloat(nodeEl.style.left) || 0;
+    const y = parseFloat(nodeEl.style.top) || 0;
+    const w = nodeEl.offsetWidth;
+    const h = nodeEl.offsetHeight;
+    const nodeStyle = getComputedStyle(nodeEl);
+
+    const clipId = 'clip-' + (nodeEl.dataset.nodeId || Math.random().toString(36).slice(2));
     const g = document.createElementNS(svgNs, 'g');
+
+    // Clipping rect to prevent overflow
+    const defs = document.createElementNS(svgNs, 'defs');
+    const clipPath = document.createElementNS(svgNs, 'clipPath');
+    clipPath.setAttribute('id', clipId);
+    const clipRect = document.createElementNS(svgNs, 'rect');
+    clipRect.setAttribute('x', x);
+    clipRect.setAttribute('y', y);
+    clipRect.setAttribute('width', w);
+    clipRect.setAttribute('height', h);
+    clipRect.setAttribute('rx', parseFloat(nodeStyle.borderRadius) || 8);
+    clipPath.appendChild(clipRect);
+    defs.appendChild(clipPath);
+    g.appendChild(defs);
 
     // Node background rect
     const rect = document.createElementNS(svgNs, 'rect');
-    rect.setAttribute('x', node.x);
-    rect.setAttribute('y', node.y);
-    rect.setAttribute('width', node.w);
-    rect.setAttribute('height', node.h);
-    rect.setAttribute('fill', node.bg || '#ffffff');
-    rect.setAttribute('stroke', parseBorderColor(node.border) || '#d1d5db');
-    rect.setAttribute('stroke-width', parseBorderWidth(node.border) || '1');
-    rect.setAttribute('rx', parseFloat(node.borderRadius) || 8);
-    rect.setAttribute('ry', parseFloat(node.borderRadius) || 8);
+    rect.setAttribute('x', x);
+    rect.setAttribute('y', y);
+    rect.setAttribute('width', w);
+    rect.setAttribute('height', h);
+    rect.setAttribute('fill', nodeStyle.backgroundColor || '#ffffff');
+    rect.setAttribute('stroke', parseBorderColor(nodeStyle.border) || '#d1d5db');
+    rect.setAttribute('stroke-width', parseBorderWidth(nodeStyle.border) || '1');
+    rect.setAttribute('rx', parseFloat(nodeStyle.borderRadius) || 8);
+    rect.setAttribute('ry', parseFloat(nodeStyle.borderRadius) || 8);
     g.appendChild(rect);
 
-    // Node label text
-    if (node.label) {
-      const text = document.createElementNS(svgNs, 'text');
-      text.setAttribute('x', node.x + node.w / 2);
-      text.setAttribute('y', node.y + node.h / 2);
-      text.setAttribute('text-anchor', 'middle');
-      text.setAttribute('dominant-baseline', 'central');
-      text.setAttribute('fill', node.color || '#333333');
-      text.setAttribute('font-family', node.fontFamily || 'sans-serif');
-      text.setAttribute('font-size', node.fontSize || '14px');
-      text.textContent = node.label;
-      g.appendChild(text);
-    }
+    // Clipped content group
+    const contentG = document.createElementNS(svgNs, 'g');
+    contentG.setAttribute('clip-path', `url(#${clipId})`);
 
+    const { textBlocks, bgRects } = getNodeVisualData(nodeEl);
+
+    // Render background rects (colored headers, status dots, border-tops)
+    bgRects.forEach(bg => {
+      const bgEl = document.createElementNS(svgNs, 'rect');
+      bgEl.setAttribute('x', x + bg.x);
+      bgEl.setAttribute('y', y + bg.y);
+      bgEl.setAttribute('width', bg.w);
+      bgEl.setAttribute('height', bg.h);
+      bgEl.setAttribute('fill', bg.bg);
+      if (bg.borderRadius > 0) {
+        bgEl.setAttribute('rx', bg.borderRadius);
+        bgEl.setAttribute('ry', bg.borderRadius);
+      }
+      contentG.appendChild(bgEl);
+    });
+
+    // Render text blocks at their actual positions
+    textBlocks.forEach(tb => {
+      const text = document.createElementNS(svgNs, 'text');
+      text.setAttribute('x', x + tb.x);
+      text.setAttribute('y', y + tb.y);
+      text.setAttribute('fill', tb.color || '#333333');
+      text.setAttribute('font-family', tb.fontFamily || 'sans-serif');
+      text.setAttribute('font-size', tb.fontSize || '14px');
+      text.setAttribute('font-weight', tb.fontWeight || '400');
+      text.textContent = tb.text;
+      contentG.appendChild(text);
+    });
+
+    g.appendChild(contentG);
     svg.appendChild(g);
   });
 }
@@ -355,8 +527,7 @@ export function exportPNG(container, scale = 2) {
     }
 
     // Use native SVG elements for nodes (avoids canvas taint from foreignObject)
-    const nodes = getNodeData(container);
-    buildNativeSvgNodes(svg, nodes);
+    buildNativeSvgNodes(svg, null, container);
 
     const serializer = new XMLSerializer();
     const svgString = serializer.serializeToString(svg);

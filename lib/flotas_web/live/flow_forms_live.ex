@@ -5,7 +5,7 @@ defmodule FlotasWeb.FlowFormsLive do
 
   use FlotasWeb, :live_view
 
-  alias LiveFlow.{State, Node, Edge, Handle}
+  alias LiveFlow.{State, Node, Edge, Handle, Layout}
 
   alias FlotasWeb.FlowForms.{FormNode, ConditionNode, ActionNode}
 
@@ -42,6 +42,9 @@ defmodule FlotasWeb.FlowFormsLive do
             </button>
             <button class="btn btn-sm" phx-click="fit_view">
               Fit View
+            </button>
+            <button class="btn btn-sm btn-accent" phx-click={JS.dispatch("lf:auto-layout", to: "#forms-flow")}>
+              Auto Layout
             </button>
           </div>
         </div>
@@ -159,6 +162,12 @@ defmodule FlotasWeb.FlowFormsLive do
   def handle_event("lf:delete_selected", _params, socket) do
     flow = State.delete_selected(socket.assigns.flow)
     {:noreply, assign(socket, flow: flow)}
+  end
+
+  @impl true
+  def handle_event("lf:request_layout", params, socket) do
+    data = Layout.prepare_layout_data(socket.assigns.flow, params)
+    {:noreply, push_event(socket, "lf:layout_data", data)}
   end
 
   # Catch-all for other lf: events

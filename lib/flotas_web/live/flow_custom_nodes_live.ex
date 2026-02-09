@@ -10,7 +10,7 @@ defmodule FlotasWeb.FlowCustomNodesLive do
 
   use FlotasWeb, :live_view
 
-  alias LiveFlow.{State, Node, Edge, Handle, History, Clipboard, Serializer}
+  alias LiveFlow.{State, Node, Edge, Handle, History, Clipboard, Serializer, Layout}
   alias LiveFlow.Validation
 
   @impl true
@@ -59,6 +59,9 @@ defmodule FlotasWeb.FlowCustomNodesLive do
             </button>
             <button class="btn btn-sm" phx-click="fit_view">
               Fit View
+            </button>
+            <button class="btn btn-sm btn-info" phx-click={JS.dispatch("lf:auto-layout", to: "#custom-nodes-flow")}>
+              Auto Layout
             </button>
             <div class="divider divider-horizontal mx-1"></div>
             <button class="btn btn-sm btn-outline" phx-click="export_json">
@@ -521,6 +524,13 @@ defmodule FlotasWeb.FlowCustomNodesLive do
       {:ok, flow, history} -> {:noreply, assign(socket, flow: flow, history: history)}
       :empty -> {:noreply, socket}
     end
+  end
+
+  @impl true
+  def handle_event("lf:request_layout", params, socket) do
+    history = History.push(socket.assigns.history, socket.assigns.flow)
+    data = Layout.prepare_layout_data(socket.assigns.flow, params)
+    {:noreply, socket |> assign(history: history) |> push_event("lf:layout_data", data)}
   end
 
   @impl true

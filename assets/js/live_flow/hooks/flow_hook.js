@@ -12,6 +12,7 @@ import { ConnectionManager } from '../interaction/connection.js';
 import { SelectionManager } from '../interaction/selection.js';
 import { CursorManager } from '../interaction/cursor.js';
 import { exportSVG, exportPNG, downloadString, downloadBlob } from '../utils/export.js';
+import { getLayoutedElements } from '../utils/layout.js';
 
 export const LiveFlowHook = {
   mounted() {
@@ -107,6 +108,28 @@ export const LiveFlowHook = {
         }).catch(err => console.error('PNG export failed:', err));
       }
     };
+
+    // Auto-layout via ELK
+    this.el.addEventListener('lf:auto-layout', (e) => {
+      const direction = e.detail?.direction || 'DOWN';
+      this.pushEvent('lf:request_layout', { direction });
+    });
+    this.handleEvent('lf:layout_data', (data) => {
+      const options = {};
+      if (data.direction) {
+        options['elk.direction'] = data.direction;
+      }
+      getLayoutedElements(data.nodes, data.edges, options).then(positioned => {
+        const changes = positioned.map(n => ({
+          type: 'position',
+          id: n.id,
+          position: { x: n.x, y: n.y },
+          dragging: false,
+        }));
+        this.pushNodeChange(changes);
+        requestAnimationFrame(() => this.panZoom.fitView());
+      }).catch(err => console.error('Auto-layout failed:', err));
+    });
 
     // Listen for DOM events dispatched via JS.dispatch (stays in user gesture context)
     this.el.addEventListener('lf:export-svg', () => window.LiveFlowExport.exportSVG());

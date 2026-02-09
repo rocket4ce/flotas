@@ -9,7 +9,7 @@ defmodule FlotasWeb.FlowRealtimeLive do
 
   use FlotasWeb, :live_view
 
-  alias LiveFlow.{State, History, Clipboard, Validation, Serializer}
+  alias LiveFlow.{State, History, Clipboard, Validation, Serializer, Layout}
   alias LiveFlow.Collaboration
   alias LiveFlow.Collaboration.User
   alias Flotas.FlowRealtimeStore
@@ -50,6 +50,9 @@ defmodule FlotasWeb.FlowRealtimeLive do
               </button>
               <button class="btn btn-sm" phx-click="fit_view">
                 Fit View
+              </button>
+              <button class="btn btn-sm btn-accent" phx-click={JS.dispatch("lf:auto-layout", to: "#realtime-flow")}>
+                Auto Layout
               </button>
               <button class="btn btn-sm btn-outline" phx-click="export_json">
                 Export JSON

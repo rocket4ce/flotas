@@ -6,7 +6,7 @@ defmodule FlotasWeb.FlowPipelineLive do
 
   use FlotasWeb, :live_view
 
-  alias LiveFlow.{State, Node, Edge, Handle}
+  alias LiveFlow.{State, Node, Edge, Handle, Layout}
   alias Flotas.Pipeline.Engine
 
   @impl true
@@ -69,6 +69,9 @@ defmodule FlotasWeb.FlowPipelineLive do
               </button>
               <button class="btn btn-sm" phx-click="fit_view">
                 Fit View
+              </button>
+              <button class="btn btn-sm btn-accent" phx-click={JS.dispatch("lf:auto-layout", to: "#pipeline-flow")}>
+                Auto Layout
               </button>
               <.pipeline_status_badge status={@pipeline_status} total_time={@total_time} />
             </div>
@@ -341,6 +344,12 @@ defmodule FlotasWeb.FlowPipelineLive do
   def handle_event("lf:viewport_change", params, socket) do
     flow = State.update_viewport(socket.assigns.flow, params)
     {:noreply, assign(socket, flow: flow)}
+  end
+
+  @impl true
+  def handle_event("lf:request_layout", params, socket) do
+    data = Layout.prepare_layout_data(socket.assigns.flow, params)
+    {:noreply, push_event(socket, "lf:layout_data", data)}
   end
 
   @impl true

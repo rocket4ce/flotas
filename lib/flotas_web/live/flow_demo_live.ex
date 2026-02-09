@@ -5,7 +5,7 @@ defmodule FlotasWeb.FlowDemoLive do
 
   use FlotasWeb, :live_view
 
-  alias LiveFlow.{State, Node, Edge, Handle, History, Clipboard, Serializer}
+  alias LiveFlow.{State, Node, Edge, Handle, History, Clipboard, Serializer, Layout}
   alias LiveFlow.Validation
 
   @impl true
@@ -42,6 +42,9 @@ defmodule FlotasWeb.FlowDemoLive do
             </button>
             <button class="btn btn-sm" phx-click="fit_view">
               Fit View
+            </button>
+            <button class="btn btn-sm btn-accent" phx-click={JS.dispatch("lf:auto-layout", to: "#demo-flow")}>
+              Auto Layout
             </button>
             <div class="divider divider-horizontal mx-1"></div>
             <button class="btn btn-sm btn-outline" phx-click="export_json" id="export-btn">
@@ -359,6 +362,13 @@ defmodule FlotasWeb.FlowDemoLive do
       {:ok, flow, history} -> {:noreply, assign(socket, flow: flow, history: history)}
       :empty -> {:noreply, socket}
     end
+  end
+
+  @impl true
+  def handle_event("lf:request_layout", params, socket) do
+    history = History.push(socket.assigns.history, socket.assigns.flow)
+    data = Layout.prepare_layout_data(socket.assigns.flow, params)
+    {:noreply, socket |> assign(history: history) |> push_event("lf:layout_data", data)}
   end
 
   # Catch-all for any other lf: events (selection box, etc.)
