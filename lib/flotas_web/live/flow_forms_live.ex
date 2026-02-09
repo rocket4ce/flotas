@@ -91,8 +91,7 @@ defmodule FlotasWeb.FlowFormsLive do
 
   @impl true
   def handle_event("fit_view", _params, socket) do
-    send_update(LiveFlow.Components.Flow, id: "forms-flow", fit_view: true)
-    {:noreply, socket}
+    {:noreply, push_event(socket, "lf:fit_view", %{padding: 0.1, duration: 200})}
   end
 
   @impl true

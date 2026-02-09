@@ -80,18 +80,32 @@ defmodule LiveFlow.Components.Flow do
 
   @impl true
   def update(assigns, socket) do
-    opts = Map.merge(@default_opts, Map.get(assigns, :opts, %{}))
-
+    # Only recompute opts when :opts is explicitly passed (avoids resetting
+    # to defaults on partial send_update calls)
     socket =
       socket
       |> assign(assigns)
-      |> assign(:opts, opts)
+      |> then(fn s ->
+        if Map.has_key?(assigns, :opts) do
+          assign(s, :opts, Map.merge(@default_opts, assigns.opts))
+        else
+          assign_new(s, :opts, fn -> @default_opts end)
+        end
+      end)
       |> assign_new(:node_types, fn -> %{} end)
       |> assign_new(:node_renderer, fn -> nil end)
       |> assign_new(:on_nodes_change, fn -> nil end)
       |> assign_new(:on_edges_change, fn -> nil end)
       |> assign_new(:on_connect, fn -> nil end)
       |> assign_new(:on_selection_change, fn -> nil end)
+
+    # Handle fit_view: true from send_update
+    socket =
+      if Map.get(assigns, :fit_view) do
+        push_event(socket, "lf:fit_view", %{padding: 0.1, duration: 200})
+      else
+        socket
+      end
 
     {:ok, socket}
   end
