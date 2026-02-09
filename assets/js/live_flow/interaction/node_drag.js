@@ -65,43 +65,56 @@ export class NodeDragManager {
 
     const [flowX, flowY] = this.hook.coords.eventToFlow(event);
 
-    // Pass 1: compute tentative positions (with grid snap if enabled)
+    // Pass 1: compute raw positions (no grid snap)
     this.draggingNodes.forEach((drag) => {
-      let dx = flowX - drag.startMouseX;
-      let dy = flowY - drag.startMouseY;
-
-      if (this.hook.config.snapToGrid) {
-        const [snapX, snapY] = this.hook.coords.snapToGrid(
-          drag.startPosX + dx,
-          drag.startPosY + dy,
-          this.hook.config.snapGridX,
-          this.hook.config.snapGridY
-        );
-        dx = snapX - drag.startPosX;
-        dy = snapY - drag.startPosY;
-      }
-
-      drag._tentativeX = drag.startPosX + dx;
-      drag._tentativeY = drag.startPosY + dy;
+      drag._rawX = drag.startPosX + (flowX - drag.startMouseX);
+      drag._rawY = drag.startPosY + (flowY - drag.startMouseY);
     });
 
-    // Pass 2: apply tentative positions + compute helper line snap
+    // Pass 2: check helper line alignment against raw positions
     let snapDx = 0, snapDy = 0;
+    let hasVGuide = false, hasHGuide = false;
     if (this.hook.helperLines) {
       this.draggingNodes.forEach((drag) => {
-        drag.element.style.left = `${drag._tentativeX}px`;
-        drag.element.style.top = `${drag._tentativeY}px`;
+        drag.element.style.left = `${drag._rawX}px`;
+        drag.element.style.top = `${drag._rawY}px`;
       });
       const result = this.hook.helperLines.computeGuides(this.draggingNodes);
       snapDx = result.snapDx;
       snapDy = result.snapDy;
+      hasVGuide = result.hasVGuide;
+      hasHGuide = result.hasHGuide;
     }
 
-    // Pass 3: apply final positions (with guide snap correction)
+    // Pass 3: apply final positions
+    // Guide alignment overrides grid snap per-axis
     const changes = [];
     this.draggingNodes.forEach((drag, nodeId) => {
-      const newX = drag._tentativeX + snapDx;
-      const newY = drag._tentativeY + snapDy;
+      let newX, newY;
+
+      if (hasVGuide) {
+        newX = drag._rawX + snapDx;
+      } else if (this.hook.config.snapToGrid) {
+        const [gx] = this.hook.coords.snapToGrid(
+          drag._rawX, drag._rawY,
+          this.hook.config.snapGridX, this.hook.config.snapGridY
+        );
+        newX = gx;
+      } else {
+        newX = drag._rawX;
+      }
+
+      if (hasHGuide) {
+        newY = drag._rawY + snapDy;
+      } else if (this.hook.config.snapToGrid) {
+        const [, gy] = this.hook.coords.snapToGrid(
+          drag._rawX, drag._rawY,
+          this.hook.config.snapGridX, this.hook.config.snapGridY
+        );
+        newY = gy;
+      } else {
+        newY = drag._rawY;
+      }
 
       drag.element.style.left = `${newX}px`;
       drag.element.style.top = `${newY}px`;

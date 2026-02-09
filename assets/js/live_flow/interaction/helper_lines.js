@@ -144,6 +144,8 @@ export class HelperLinesManager {
     return {
       snapDx: bestSnapDx ?? 0,
       snapDy: bestSnapDy ?? 0,
+      hasVGuide: bestSnapDx !== null,
+      hasHGuide: bestSnapDy !== null,
     };
   }
 
@@ -156,16 +158,17 @@ export class HelperLinesManager {
     this.removeOverlay();
   }
 
-  // ===== SVG Overlay (same pattern as ConnectionManager) =====
+  // ===== SVG Overlay (inside phx-update="ignore" wrapper) =====
 
   createOverlay() {
     this.removeOverlay();
 
+    // Use server-rendered wrapper with phx-update="ignore" to survive DOM patching
+    this.wrapperEl = this.hook.container.querySelector('[data-helper-lines-container]');
+    if (!this.wrapperEl) return;
+
     const svg = document.createElementNS(SVG_NS, 'svg');
-    svg.setAttribute('class', 'lf-helper-lines-overlay');
-    svg.style.cssText =
-      'position:absolute;top:0;left:0;width:100%;height:100%;' +
-      'pointer-events:none;overflow:visible;z-index:2;';
+    svg.style.cssText = 'width:100%;height:100%;overflow:visible;';
 
     const g = document.createElementNS(SVG_NS, 'g');
     g.setAttribute('data-helper-lines-group', '');
@@ -173,7 +176,7 @@ export class HelperLinesManager {
     g.setAttribute('transform', `translate(${x}, ${y}) scale(${zoom})`);
 
     svg.appendChild(g);
-    this.hook.container.appendChild(svg);
+    this.wrapperEl.appendChild(svg);
     this.overlaySvg = svg;
   }
 
@@ -226,6 +229,7 @@ export class HelperLinesManager {
       this.overlaySvg.remove();
       this.overlaySvg = null;
     }
+    this.wrapperEl = null;
   }
 
   // ===== Deduplication =====

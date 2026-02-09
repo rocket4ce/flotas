@@ -156,6 +156,16 @@ defmodule LiveFlow.Components.Flow do
       data-fit-view-on-init={@opts.fit_view_on_init}
       data-helper-lines={@opts.helper_lines}
     >
+      <%!-- Helper lines overlay (phx-update=ignore so LV won't remove dynamic SVG) --%>
+      <div
+        :if={@opts.helper_lines}
+        id={"#{@id}-helper-lines"}
+        phx-update="ignore"
+        data-helper-lines-container
+        class="lf-helper-lines-overlay"
+      >
+      </div>
+
       <%!-- Background layer --%>
       <.background :if={@opts.background} pattern={@opts.background} viewport={@flow.viewport} />
 
