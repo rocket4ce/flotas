@@ -107,42 +107,42 @@
 /* LiveFlow theme plugin. Define custom themes for the flow diagram library.
    All 36 built-in themes (12 hand-crafted + 24 auto-generated from daisyUI palettes).
    Create your own by adding another @plugin block with custom --lf-* variables. */
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "light"; default: true; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "dark"; prefersdark: true; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "ocean"; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "forest"; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "sunset"; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "synthwave"; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "nord"; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "autumn"; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "cyberpunk"; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "pastel"; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "dracula"; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "coffee"; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "acid"; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "black"; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "luxury"; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "retro"; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "lofi"; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "valentine"; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "lemonade"; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "garden"; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "aqua"; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "corporate"; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "bumblebee"; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "silk"; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "dim"; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "abyss"; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "night"; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "caramellatte"; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "emerald"; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "cupcake"; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "cmyk"; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "business"; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "winter"; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "halloween"; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "fantasy"; }
-@plugin "../../deps/live_flow/assets/js/live_flow/liveflow-theme" { name: "wireframe"; }
+@plugin "../vendor/liveflow-theme" { name: "light"; default: true; }
+@plugin "../vendor/liveflow-theme" { name: "dark"; prefersdark: true; }
+@plugin "../vendor/liveflow-theme" { name: "ocean"; }
+@plugin "../vendor/liveflow-theme" { name: "forest"; }
+@plugin "../vendor/liveflow-theme" { name: "sunset"; }
+@plugin "../vendor/liveflow-theme" { name: "synthwave"; }
+@plugin "../vendor/liveflow-theme" { name: "nord"; }
+@plugin "../vendor/liveflow-theme" { name: "autumn"; }
+@plugin "../vendor/liveflow-theme" { name: "cyberpunk"; }
+@plugin "../vendor/liveflow-theme" { name: "pastel"; }
+@plugin "../vendor/liveflow-theme" { name: "dracula"; }
+@plugin "../vendor/liveflow-theme" { name: "coffee"; }
+@plugin "../vendor/liveflow-theme" { name: "acid"; }
+@plugin "../vendor/liveflow-theme" { name: "black"; }
+@plugin "../vendor/liveflow-theme" { name: "luxury"; }
+@plugin "../vendor/liveflow-theme" { name: "retro"; }
+@plugin "../vendor/liveflow-theme" { name: "lofi"; }
+@plugin "../vendor/liveflow-theme" { name: "valentine"; }
+@plugin "../vendor/liveflow-theme" { name: "lemonade"; }
+@plugin "../vendor/liveflow-theme" { name: "garden"; }
+@plugin "../vendor/liveflow-theme" { name: "aqua"; }
+@plugin "../vendor/liveflow-theme" { name: "corporate"; }
+@plugin "../vendor/liveflow-theme" { name: "bumblebee"; }
+@plugin "../vendor/liveflow-theme" { name: "silk"; }
+@plugin "../vendor/liveflow-theme" { name: "dim"; }
+@plugin "../vendor/liveflow-theme" { name: "abyss"; }
+@plugin "../vendor/liveflow-theme" { name: "night"; }
+@plugin "../vendor/liveflow-theme" { name: "caramellatte"; }
+@plugin "../vendor/liveflow-theme" { name: "emerald"; }
+@plugin "../vendor/liveflow-theme" { name: "cupcake"; }
+@plugin "../vendor/liveflow-theme" { name: "cmyk"; }
+@plugin "../vendor/liveflow-theme" { name: "business"; }
+@plugin "../vendor/liveflow-theme" { name: "winter"; }
+@plugin "../vendor/liveflow-theme" { name: "halloween"; }
+@plugin "../vendor/liveflow-theme" { name: "fantasy"; }
+@plugin "../vendor/liveflow-theme" { name: "wireframe"; }
 
 /* LiveFlow - Interactive flow diagram library */
-@import "../../deps/live_flow/assets/css/live_flow.css";
+@import "./live_flow.css";
