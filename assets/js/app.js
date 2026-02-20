@@ -25,9 +25,8 @@ import {LiveSocket} from "phoenix_live_view"
 import {hooks as colocatedHooks} from "phoenix-colocated/flotas"
 import topbar from "../vendor/topbar"
 
-// LiveFlow - Interactive flow diagram library (from path dep: ../live_flow)
-import { LiveFlowHook } from "../../../live_flow/assets/js/live_flow/index.js"
-import { FileImportHook, setupDownloadHandler } from "../../../live_flow/assets/js/live_flow/hooks/utility_hooks.js"
+// LiveFlow - Interactive flow diagram library
+import { LiveFlowHook, FileImportHook, setupDownloadHandler } from "live_flow"
 
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 const liveSocket = new LiveSocket("/live", Socket, {

@@ -67,7 +67,7 @@ defmodule Flotas.MixProject do
       {:dns_cluster, "~> 0.2.0"},
       {:bandit, "~> 1.5"},
       {:tidewave, "~> 0.5", only: :dev},
-      {:live_flow, "~> 0.2.2"}
+      {:live_flow, "~> 0.2.3"}
     ]
   end
 

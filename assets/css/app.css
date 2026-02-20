@@ -145,4 +145,4 @@
 @plugin "../vendor/liveflow-theme" { name: "wireframe"; }
 
 /* LiveFlow - Interactive flow diagram library */
-@import "./live_flow.css";
+@import "../../deps/live_flow/assets/css/live_flow.css";
