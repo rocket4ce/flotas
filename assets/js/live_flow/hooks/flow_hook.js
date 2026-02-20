@@ -13,6 +13,7 @@ import { SelectionManager } from '../interaction/selection.js';
 import { CursorManager } from '../interaction/cursor.js';
 import { HelperLinesManager } from '../interaction/helper_lines.js';
 import { exportSVG, exportPNG, downloadString, downloadBlob } from '../utils/export.js';
+import { calculateBezierPath } from '../utils/paths.js';
 import { getLayoutedElements } from '../utils/layout.js';
 
 export const LiveFlowHook = {
@@ -97,6 +98,23 @@ export const LiveFlowHook = {
     this.handleEvent('lf:cursor_leave', (data) => {
       if (this.cursor) {
         this.cursor.removeCursor(data.user_id);
+      }
+    });
+
+    // Remote drag — update node positions and edge paths directly in DOM (no re-render)
+    this.handleEvent('lf:remote_drag', (data) => {
+      if (!data.changes) return;
+      const movedIds = new Set();
+      for (const change of data.changes) {
+        const el = this.nodeLayer?.querySelector(`[data-node-id="${change.id}"]`);
+        if (el && change.position) {
+          el.style.left = `${change.position.x}px`;
+          el.style.top = `${change.position.y}px`;
+          movedIds.add(change.id);
+        }
+      }
+      if (movedIds.size > 0) {
+        this._updateEdgesForNodes(movedIds);
       }
     });
 
