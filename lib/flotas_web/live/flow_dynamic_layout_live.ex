@@ -339,19 +339,18 @@ defmodule FlotasWeb.FlowDynamicLayoutLive do
   # ===== Standard LiveFlow event handlers =====
 
   @impl true
-  def handle_event("lf:drag_start", %{"node_ids" => _node_ids}, socket) do
-    history = History.push(socket.assigns.history, socket.assigns.flow)
-    {:noreply, assign(socket, history: history)}
-  end
-
-  @impl true
   def handle_event("lf:node_change", %{"changes" => changes}, socket) do
+    history =
+      Enum.reduce(changes, socket.assigns.history, fn change, acc ->
+        maybe_push_history_for_drag(acc, socket.assigns.flow, change)
+      end)
+
     flow =
       Enum.reduce(changes, socket.assigns.flow, fn change, acc ->
         apply_node_change(acc, change)
       end)
 
-    socket = assign(socket, flow: flow)
+    socket = assign(socket, flow: flow, history: history)
 
     has_dimension_changes = Enum.any?(changes, &(&1["type"] == "dimensions"))
 
@@ -637,6 +636,24 @@ defmodule FlotasWeb.FlowDynamicLayoutLive do
   end
 
   defp apply_node_change(flow, _change), do: flow
+
+  defp maybe_push_history_for_drag(history, flow, %{"type" => "position", "id" => id} = change) do
+    dragging = Map.get(change, "dragging", false)
+
+    was_dragging =
+      case Map.get(flow.nodes, id) do
+        nil -> false
+        node -> node.dragging
+      end
+
+    if dragging and not was_dragging do
+      History.push(history, flow)
+    else
+      history
+    end
+  end
+
+  defp maybe_push_history_for_drag(history, _flow, _change), do: history
 
   defp create_initial_tree do
     nodes = [
