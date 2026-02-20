@@ -943,6 +943,45 @@ export const LiveFlowHook = {
     this.cursor?.repositionAll();
   },
 
+  // ===== Remote Edge Updates =====
+
+  /**
+   * Update edge SVG paths for edges connected to the given node IDs.
+   * Used for remote drag updates to keep edges visually connected.
+   */
+  _updateEdgesForNodes(nodeIds) {
+    const edgeGroups = this.edgeLayer?.querySelectorAll('g[data-edge-id]');
+    if (!edgeGroups) return;
+
+    edgeGroups.forEach(g => {
+      const sourceId = g.dataset.source;
+      const targetId = g.dataset.target;
+      if (!sourceId || !targetId) return;
+      if (!nodeIds.has(sourceId) && !nodeIds.has(targetId)) return;
+
+      const sourceHandlePos = this.nodeDrag.getHandlePosition(sourceId, g.dataset.sourceHandle, 'source');
+      const targetHandlePos = this.nodeDrag.getHandlePosition(targetId, g.dataset.targetHandle, 'target');
+      const sourceCoords = this.nodeDrag.getHandleCoords(sourceId, sourceHandlePos);
+      const targetCoords = this.nodeDrag.getHandleCoords(targetId, targetHandlePos);
+      if (!sourceCoords || !targetCoords) return;
+
+      const pathD = calculateBezierPath(
+        sourceCoords.x, sourceCoords.y, sourceHandlePos,
+        targetCoords.x, targetCoords.y, targetHandlePos
+      );
+
+      g.querySelectorAll('path').forEach(p => p.setAttribute('d', pathD));
+
+      // Update label/insert button positions (midpoint)
+      const midX = (sourceCoords.x + targetCoords.x) / 2;
+      const midY = (sourceCoords.y + targetCoords.y) / 2;
+      const label = g.querySelector('.lf-edge-label-wrapper');
+      if (label) { label.setAttribute('x', midX - 50); label.setAttribute('y', midY - 10); }
+      const insert = g.querySelector('.lf-edge-insert-wrapper');
+      if (insert) { insert.setAttribute('x', midX - 12); insert.setAttribute('y', midY - 12); }
+    });
+  },
+
   // ===== Server Communication =====
 
   pushNodeChange(changes) {
