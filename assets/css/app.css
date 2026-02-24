@@ -102,6 +102,9 @@
 /* Make LiveView wrapper divs transparent for layout */
 [data-phx-session], [data-phx-teleported-src] { display: contents }
 
+/* Highlight.js - Syntax highlighting */
+@import "../vendor/highlight-github-dark.min.css";
+
 /* This file is for your main application CSS */
 
 /* LiveFlow theme plugin. Define custom themes for the flow diagram library.

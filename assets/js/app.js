@@ -28,11 +28,14 @@ import topbar from "../vendor/topbar"
 // LiveFlow - Interactive flow diagram library
 import { LiveFlowHook, FileImportHook, setupDownloadHandler } from "live_flow"
 
+// Highlight.js - Syntax highlighting
+import { HighlightHook } from "./highlight.js"
+
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,
   params: {_csrf_token: csrfToken},
-  hooks: {...colocatedHooks, LiveFlow: LiveFlowHook, FileImport: FileImportHook},
+  hooks: {...colocatedHooks, LiveFlow: LiveFlowHook, FileImport: FileImportHook, Highlight: HighlightHook},
 })
 
 // Setup global download handler for export features
